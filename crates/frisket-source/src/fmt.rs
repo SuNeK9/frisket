@@ -43,6 +43,15 @@ fn fmt_frontmatter(fm: &frisket_model::ast::Frontmatter, out: &mut String) {
     if let Some(slide_size) = &fm.slide_size {
         out.push_str(&format!("slide_size = {}\n", quote_str(slide_size)));
     }
+    if let Some(cols) = fm.columns {
+        out.push_str(&format!("columns = {cols}\n"));
+    }
+    if !fm.cite.is_empty() {
+        out.push_str("\n[cite]\n");
+        for (k, v) in &fm.cite {
+            out.push_str(&format!("{k} = {}\n", quote_str(v)));
+        }
+    }
     if !fm.meta.is_empty() {
         out.push_str("\n[meta]\n");
         for (k, v) in &fm.meta {

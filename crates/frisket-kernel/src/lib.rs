@@ -13,6 +13,7 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod patch;
 pub mod sema;
 pub mod slide;
 pub mod syntax;
@@ -244,5 +245,21 @@ mod tests {
             pt_to_sub(25),
             pt_to_sub(25)
         ));
+    }
+
+    #[test]
+    fn patch_rules() {
+        use crate::patch::{
+            comment_anchor_survives, patch_length_delta_ok, slide_object_patch_safe,
+            utf16_delete_safe,
+        };
+        assert!(utf16_delete_safe(0, 5, 10));
+        assert!(!utf16_delete_safe(0, 10, 10));
+        assert!(comment_anchor_survives(0, 4, 3, 8));
+        assert!(!comment_anchor_survives(0, 10, 3, 8));
+        assert!(patch_length_delta_ok(100, 10, 25, 115));
+        assert!(!patch_length_delta_ok(100, 10, 25, 114));
+        assert!(slide_object_patch_safe(true, true, true, true, false));
+        assert!(!slide_object_patch_safe(true, true, true, true, true));
     }
 }

@@ -60,3 +60,68 @@ pub struct PatchBundle {
     pub tab_id: Option<String>,
     pub ops: Vec<PatchOp>,
 }
+
+/// Schema identifier for Google Slides Object-ID patch bundles (`#29`).
+pub const SLIDE_PATCH_SCHEMA: &str = "frisket.slide-patch/v1";
+
+/// Schema identifier for live Google Slides snapshots.
+pub const SLIDE_SNAPSHOT_SCHEMA: &str = "frisket.slide-snapshot/v1";
+
+/// One live page element inside a Google Slides snapshot.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct LiveSlideElement {
+    pub object_id: String,
+    pub slide_id: String,
+    pub kind: String,
+    pub text: Option<String>,
+    pub has_unresolved_comment: bool,
+}
+
+/// Live Google Slides presentation snapshot used as diff base for Object-ID reconciliation.
+#[tauten::persisted]
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct LiveSlideSnapshot {
+    pub schema: String,
+    pub presentation_id: String,
+    pub revision_id: String,
+    pub slide_ids: Vec<String>,
+    pub elements: Vec<LiveSlideElement>,
+}
+
+/// Atomic Object-ID patch operation for `@OnlyCurrentDoc` `SlidesApp` execution.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "kebab-case")]
+pub enum SlidePatchOp {
+    UpdateShapeText {
+        slide_id: String,
+        object_id: String,
+        text: String,
+    },
+    ReplaceImageBlob {
+        slide_id: String,
+        object_id: String,
+        mime: String,
+        base64: String,
+    },
+    UpdateNotes {
+        slide_id: String,
+        notes: String,
+    },
+    UpdateTableCell {
+        slide_id: String,
+        object_id: String,
+        row: usize,
+        col: usize,
+        text: String,
+    },
+}
+
+/// Verified Google Slides patch bundle emitted by `frisket-export-gslides`.
+#[tauten::persisted]
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct SlidePatchBundle {
+    pub schema: String,
+    pub presentation_id: String,
+    pub base_revision_id: String,
+    pub ops: Vec<SlidePatchOp>,
+}

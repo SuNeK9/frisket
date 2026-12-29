@@ -1,5 +1,39 @@
 {
   "alloy": {
+    "AnchorAlignment": {
+      "commands": {
+        "AdmittedPatchPreservesNewlineAndComments": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantDeletesProtectedNewline": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MutantWipesUnresolvedComment": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "NonVacuousSafeEdit": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        }
+      },
+      "file": "spec/AnchorAlignment.als",
+      "solver": "sat4j"
+    },
     "DocLowering": {
       "commands": {
         "EveryValidDocLowersToValidKix": {
@@ -73,8 +107,9 @@
   "format": "tympan-bounded/1",
   "image": "tympan-bounded:v1",
   "inputs": {
-    "bounded.toml": "82afca44de33589839cc804146efc4699d70b54dead0fd4dd9dcd07c6f6413cd",
+    "bounded.toml": "e799133ccd88556cea01f9576801681e83e32b941c29e953b5563b472b9d3bfd",
     "scripts/bounded": "ddb8537878e25c6254fcf2f4fae7eb8f9f9798d6ade72ce1e18afc1dab308931",
+    "spec/AnchorAlignment.als": "58a09d19f73a6c9d16d7687c0651ef5f1b1c14ce82e39f7e2fd72e555b1a3738",
     "spec/DocFixLoop.cfg": "365b054171b12d273daed884563f522857169e256a8cdadf0df7b596a5341bdf",
     "spec/DocFixLoop.mutant-AcceptWorse.cfg": "daaa726c71524f90bec3bc162fc07e5ab006b25ca61062c637ec64b3b53d19d4",
     "spec/DocFixLoop.mutant-UnboundedRounds.cfg": "447e91a179644c8315bd13b239f6833c3a9055a1c347a53db94edbf6384267b0",
@@ -88,6 +123,11 @@
     "spec/LiveDocSync.mutant-SkipBaseRevCheck.cfg": "dfd806ca34e6d759ee9aa3f1bfdd0dc27238a8545e0bb5ee2d9ae696d0151e03",
     "spec/LiveDocSync.probe-CleanApply.cfg": "97be849d6bd0515c28f5610b2153888623b2e451626ccfdd3c82a0c900b6482d",
     "spec/LiveDocSync.tla": "75543744fe1056556280735a6fdc94e53a460b1646cd669d223a6ba43b4e24e5",
+    "spec/LiveSlideSync.cfg": "d23c2c58619e4f03af28f9d533b7e52b8729b92e73db6ce437b547d6f85a4110",
+    "spec/LiveSlideSync.mutant-DeleteInsertWipesComments.cfg": "7093a6b04a5cb72fc49efab5b8f0431b0aadea441f96f9c2a6ee8692a24db244",
+    "spec/LiveSlideSync.mutant-SkipRevisionGuard.cfg": "8e493ac0007f77a98383396f0e422be90b8c4e318d521472c734baff5c9d8fe5",
+    "spec/LiveSlideSync.probe-CleanReplace.cfg": "170180bbf28347e702b5f2acb7ca3bbe1ef1761768046f168ce935eff3c6e48a",
+    "spec/LiveSlideSync.tla": "ae63257ede54d3998395ea15bcf7c91e3229abd5c710605c59bd02411c2c93b7",
     "spec/SlideGridAlgebra.als": "fb7a6c88716696c18d5db6b1b8789cfd606b9e0b337a27063daa85a11c518b18"
   },
   "status": "verified",
@@ -185,6 +225,49 @@
           "states_generated": 17,
           "verdict": "ok",
           "violated": "NotCleanApplyReached"
+        }
+      }
+    },
+    "LiveSlideSync": {
+      "file": "spec/LiveSlideSync.tla",
+      "runs": {
+        "spec/LiveSlideSync.cfg": {
+          "distinct_states": 15,
+          "exit_code": 0,
+          "kind": "pass",
+          "outcome": "OK",
+          "states_generated": 21,
+          "verdict": "ok"
+        },
+        "spec/LiveSlideSync.mutant-DeleteInsertWipesComments.cfg": {
+          "distinct_states": 5,
+          "exit_code": 12,
+          "expected_violated": "ObjectIdAndCommentsPreserved",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 5,
+          "verdict": "ok",
+          "violated": "ObjectIdAndCommentsPreserved"
+        },
+        "spec/LiveSlideSync.mutant-SkipRevisionGuard.cfg": {
+          "distinct_states": 9,
+          "exit_code": 12,
+          "expected_violated": "NoStaleRevisionOverwrite",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 9,
+          "verdict": "ok",
+          "violated": "NoStaleRevisionOverwrite"
+        },
+        "spec/LiveSlideSync.probe-CleanReplace.cfg": {
+          "distinct_states": 5,
+          "exit_code": 12,
+          "expected_violated": "NotCleanReplaceReached",
+          "kind": "probe",
+          "outcome": "VIOLATED",
+          "states_generated": 5,
+          "verdict": "ok",
+          "violated": "NotCleanReplaceReached"
         }
       }
     }

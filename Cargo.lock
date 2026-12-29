@@ -117,6 +117,7 @@ version = "0.1.0"
 dependencies = [
  "frisket-diff",
  "frisket-export-gdocs",
+ "frisket-export-gslides",
  "frisket-export-html",
  "frisket-export-pdf",
  "frisket-export-pptx",
@@ -126,6 +127,7 @@ dependencies = [
  "frisket-model",
  "frisket-source",
  "png",
+ "serde_json",
  "tauten",
  "tympan-engine",
  "tympan-model",
@@ -133,6 +135,15 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-gdocs"
+version = "0.1.0"
+dependencies = [
+ "frisket-kernel",
+ "frisket-model",
+ "serde_json",
+]
+
+[[package]]
+name = "frisket-export-gslides"
 version = "0.1.0"
 dependencies = [
  "frisket-kernel",

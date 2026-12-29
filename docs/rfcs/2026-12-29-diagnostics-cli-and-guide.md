@@ -2,7 +2,7 @@
 rfc: "2026-12-29-diagnostics-cli-and-guide"
 title: "Diagnostics Catalogue, Reading Report, Fix Loop, and Agent Guide"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - tknawara
 created: 2026-12-29

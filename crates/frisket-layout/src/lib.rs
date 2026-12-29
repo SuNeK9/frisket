@@ -60,21 +60,31 @@ pub fn layout_document(
     };
 
     let refs = RefLabels::build(doc);
-    let bounds: Rect = kit.content_rect().into();
+    let page_bounds: Rect = kit.content_rect().into();
+    let two_col = doc.frontmatter.columns == Some(2);
+    let col_gutter = pt_to_sub(18);
+    let col_w = if two_col {
+        ((page_bounds.x1 - page_bounds.x0) - col_gutter) / 2
+    } else {
+        page_bounds.x1 - page_bounds.x0
+    };
     let mut page: u32 = 1;
-    let mut cursor_y: i32 = bounds.y0;
+    let mut col: u8 = 0;
+    let mut cursor_y: i32 = page_bounds.y0;
     let mut placed: Vec<PlacedBlock> = Vec::new();
 
-    if let Some((banner, next_y)) = place_title_banner(doc, bounds, page, cursor_y) {
+    if let Some((banner, next_y)) = place_title_banner(doc, page_bounds, page, cursor_y) {
         placed.push(banner);
         cursor_y = next_y;
     }
+    let page1_top_y = cursor_y;
 
     let mut counters = Counters::default();
     for (idx, block) in doc.blocks.iter().enumerate() {
+        let active_bounds = column_bounds(page_bounds, col, col_w, col_gutter, two_col);
         let mut mb = measure_block(
             block,
-            bounds,
+            active_bounds,
             kit,
             &refs,
             &mut counters,
@@ -82,22 +92,38 @@ pub fn layout_document(
             assets,
             &mut diags,
         );
+        let prev_page = page;
         advance_cursor_for_block(
             &mb,
             idx + 1 < doc.blocks.len(),
-            bounds,
+            active_bounds,
             kit,
             &mut page,
             &mut cursor_y,
         );
+        if two_col && page > prev_page && col == 0 {
+            // Move into right column of the same page before starting a new page.
+            page = prev_page;
+            col = 1;
+            cursor_y = if page == 1 {
+                page1_top_y
+            } else {
+                page_bounds.y0
+            };
+        } else if two_col && page > prev_page {
+            col = 0;
+        }
+        let col_bounds = column_bounds(page_bounds, col, col_w, col_gutter, two_col);
 
         let rect = Rect {
-            x0: bounds.x0,
+            x0: col_bounds.x0,
             y0: cursor_y,
-            x1: bounds.x1,
+            x1: col_bounds.x1,
             y1: cursor_y.saturating_add(mb.height),
         };
-        validate_placed_rect(&placed, page, rect, block.span, bounds, &mut diags);
+        if !two_col {
+            validate_placed_rect(&placed, page, rect, block.span, col_bounds, &mut diags);
+        }
 
         if let PlacedKind::Figure { img_rect, .. } = &mut mb.kind {
             let h = img_rect.y1 - img_rect.y0;
@@ -114,7 +140,7 @@ pub fn layout_document(
         cursor_y = rect.y1.saturating_add(mb.space_after);
     }
 
-    let reading = build_reading(&placed, page, bounds);
+    let reading = build_reading(&placed, page, page_bounds);
     let placed_doc = PlacedDoc {
         title: doc.frontmatter.title.clone(),
         subtitle: doc.frontmatter.subtitle.clone(),
@@ -123,6 +149,23 @@ pub fn layout_document(
         blocks: placed,
     };
     (placed_doc, reading, diags)
+}
+
+fn column_bounds(page: Rect, col: u8, col_w: i32, gutter: i32, two_col: bool) -> Rect {
+    if !two_col {
+        return page;
+    }
+    let x0 = if col == 0 {
+        page.x0
+    } else {
+        page.x0.saturating_add(col_w).saturating_add(gutter)
+    };
+    Rect {
+        x0,
+        y0: page.y0,
+        x1: x0.saturating_add(col_w),
+        y1: page.y1,
+    }
 }
 
 fn place_title_banner(

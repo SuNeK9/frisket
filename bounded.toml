@@ -33,6 +33,12 @@ passes = ["PeerHarmonizationSoundAndIdempotent"]
 probes = ["NonVacuousPeerRowHarmonization"]
 violates = ["MutantShrinkBelowMin", "MutantRaggedPeerRow"]
 
+[alloy.AnchorAlignment]
+file = "spec/AnchorAlignment.als"
+passes = ["AdmittedPatchPreservesNewlineAndComments"]
+probes = ["NonVacuousSafeEdit"]
+violates = ["MutantDeletesProtectedNewline", "MutantWipesUnresolvedComment"]
+
 # ---- TLA+ / TLC temporal protocol models ----
 
 [tla.LiveDocSync]
@@ -72,3 +78,20 @@ properties = ["EventuallyDone"]
 [tla.DocFixLoop.violates]
 "spec/DocFixLoop.mutant-AcceptWorse.cfg" = "NeverRegresses"
 "spec/DocFixLoop.mutant-UnboundedRounds.cfg" = "BudgetBounded"
+
+[tla.LiveSlideSync]
+file = "spec/LiveSlideSync.tla"
+config = "spec/LiveSlideSync.cfg"
+invariants = [
+  "TypeOK",
+  "ObjectIdAndCommentsPreserved",
+  "NoStaleRevisionOverwrite",
+]
+properties = ["EventuallyTerminal"]
+
+[tla.LiveSlideSync.probes]
+"spec/LiveSlideSync.probe-CleanReplace.cfg" = "NotCleanReplaceReached"
+
+[tla.LiveSlideSync.violates]
+"spec/LiveSlideSync.mutant-SkipRevisionGuard.cfg" = "NoStaleRevisionOverwrite"
+"spec/LiveSlideSync.mutant-DeleteInsertWipesComments.cfg" = "ObjectIdAndCommentsPreserved"

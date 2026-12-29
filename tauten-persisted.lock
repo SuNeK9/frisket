@@ -271,6 +271,109 @@
         "std::vec::Vec"
       ]
     },
+    "frisket_model::patch::LiveSlideSnapshot": {
+      "sha256": "714bf83259b2b659cc14040da3c72856947d215f113517b7803ee5802ce6be50",
+      "covered_adts": {
+        "frisket_model::patch::LiveSlideElement": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "LiveSlideElement",
+              "fields": [
+                {
+                  "name": "object_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "slide_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "kind",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::option::Option<std::string::String>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "has_unresolved_comment",
+                  "ty": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::patch::LiveSlideSnapshot": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "LiveSlideSnapshot",
+              "fields": [
+                {
+                  "name": "schema",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "presentation_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "revision_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "slide_ids",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "elements",
+                  "ty": "std::vec::Vec<patch::LiveSlideElement>",
+                  "adt_paths": [
+                    "frisket_model::patch::LiveSlideElement",
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
+        "std::option::Option",
+        "std::string::String",
+        "std::vec::Vec"
+      ]
+    },
     "frisket_model::patch::LiveSnapshot": {
       "sha256": "3e416c44107cce6e88b10d0d2628cb648b58f6d9ebb65e1f27c955f1b45bf662",
       "covered_adts": {
@@ -495,6 +598,173 @@
       "unfollowed_external": [
         "std::alloc::Global",
         "std::option::Option",
+        "std::string::String",
+        "std::vec::Vec"
+      ]
+    },
+    "frisket_model::patch::SlidePatchBundle": {
+      "sha256": "025ae73a0cca5d4ac16ce5850dbb34b4b971eaa997c168fa801ae34fccbc82ec",
+      "covered_adts": {
+        "frisket_model::patch::SlidePatchBundle": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "SlidePatchBundle",
+              "fields": [
+                {
+                  "name": "schema",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "presentation_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "base_revision_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "ops",
+                  "ty": "std::vec::Vec<patch::SlidePatchOp>",
+                  "adt_paths": [
+                    "frisket_model::patch::SlidePatchOp",
+                    "std::alloc::Global",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "frisket_model::patch::SlidePatchOp": {
+          "kind": "enum",
+          "variants": [
+            {
+              "name": "UpdateShapeText",
+              "fields": [
+                {
+                  "name": "slide_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "object_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "ReplaceImageBlob",
+              "fields": [
+                {
+                  "name": "slide_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "object_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "mime",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "base64",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "UpdateNotes",
+              "fields": [
+                {
+                  "name": "slide_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "notes",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "UpdateTableCell",
+              "fields": [
+                {
+                  "name": "slide_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "object_id",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "row",
+                  "ty": "usize"
+                },
+                {
+                  "name": "col",
+                  "ty": "usize"
+                },
+                {
+                  "name": "text",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "unfollowed_external": [
+        "std::alloc::Global",
         "std::string::String",
         "std::vec::Vec"
       ]

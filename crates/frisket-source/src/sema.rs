@@ -16,6 +16,9 @@ use frisket_model::diag::{Diagnostic, Severity};
 pub fn check_semantics(doc: &Document) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     let mut declared: BTreeSet<(RefNamespace, String)> = BTreeSet::new();
+    for cite_key in doc.frontmatter.cite.keys() {
+        declared.insert((RefNamespace::Cite, cite_key.clone()));
+    }
     let mut prev_heading: u8 = 0;
 
     collect_and_check_blocks(

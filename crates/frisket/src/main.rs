@@ -9,8 +9,9 @@ use std::process::ExitCode;
 use frisket_engine::{
     GUIDE, GUIDE_SLIDES, HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets,
     check_source_with_assets, collect_asset_paths, fix_source, format_source, is_deck_source,
-    render_deck_html_with_assets, render_deck_pdf_with_assets, render_deck_pptx_with_assets,
-    render_source_html_with_assets, render_source_html_workbench, render_source_pdf_with_assets,
+    reconcile_snapshot_json, render_deck_html_with_assets, render_deck_pdf_with_assets,
+    render_deck_pptx_with_assets, render_source_html_with_assets, render_source_html_workbench,
+    render_source_pdf_with_assets, render_source_typst,
 };
 use frisket_model::diag::Report;
 use frisket_model::layout::AssetMap;
@@ -37,6 +38,7 @@ fn main() -> ExitCode {
         "fix" => cmd_fix(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "render" => cmd_render(&args[1..]),
+        "reconcile" => cmd_reconcile(&args[1..]),
         other => {
             eprintln!(
                 "frisket: unknown command `{other}` (try `frisket --help` or `frisket guide`)"
@@ -226,6 +228,9 @@ fn cmd_render(args: &[String]) -> ExitCode {
 
     let (bytes_opt, report) = if ext == "pptx" {
         render_deck_pptx_with_assets(&src, &assets)
+    } else if ext == "typ" {
+        let (t, r) = render_source_typst(&src);
+        (t.map(String::into_bytes), r)
     } else if ext == "pdf" {
         if deck_mode {
             render_deck_pdf_with_assets(&src, &assets)
@@ -254,6 +259,46 @@ fn cmd_render(args: &[String]) -> ExitCode {
         return ExitCode::from(1);
     };
     if let Err(msg) = write_output(&out_path, &bytes) {
+        eprintln!("frisket: {msg}");
+        return ExitCode::from(2);
+    }
+    print_report(path, &report, "text");
+    ExitCode::SUCCESS
+}
+
+fn cmd_reconcile(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        eprintln!("usage: frisket reconcile <file.md> --snapshot <live.json> -o <patch.json>");
+        return ExitCode::from(2);
+    };
+    let Some(snap_path) = parse_flag(&args[1..], "--snapshot") else {
+        eprintln!("frisket reconcile: missing `--snapshot <live.json>`");
+        return ExitCode::from(2);
+    };
+    let Some(out_path) = parse_output_flag(&args[1..]) else {
+        eprintln!("frisket reconcile: missing `-o <patch.json>`");
+        return ExitCode::from(2);
+    };
+    let (src, assets) = match read_doc_and_assets(path) {
+        Ok(pair) => pair,
+        Err(msg) => {
+            eprintln!("frisket: {msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let (snap_src, _) = match read_doc_and_assets(snap_path) {
+        Ok(pair) => pair,
+        Err(msg) => {
+            eprintln!("frisket: {msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let (patch_opt, report) = reconcile_snapshot_json(&snap_src, &src, &assets);
+    let Some(patch_json) = patch_opt else {
+        print_report(path, &report, "text");
+        return ExitCode::from(1);
+    };
+    if let Err(msg) = write_output(&out_path, patch_json.as_bytes()) {
         eprintln!("frisket: {msg}");
         return ExitCode::from(2);
     }
@@ -310,5 +355,8 @@ fn print_usage() {
     println!("  frisket check <file.md> [--before <old.md>] [--format json|text]");
     println!("  frisket fix <file.md> [--in-place] [--format json|text]");
     println!("  frisket fmt <file.md> [--check]");
-    println!("  frisket render <file.md> -o <out.pdf|out.pptx|out.html> [--before <old.md>]");
+    println!(
+        "  frisket render <file.md> -o <out.pdf|out.pptx|out.html|out.typ> [--before <old.md>]"
+    );
+    println!("  frisket reconcile <file.md> --snapshot <live.json> -o <patch.json>");
 }

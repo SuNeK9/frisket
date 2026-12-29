@@ -16,6 +16,7 @@ ALLOWED = {
     "frisket-export-pdf": {"frisket-kernel", "frisket-model"},
     "frisket-export-pptx": {"frisket-kernel", "frisket-model"},
     "frisket-export-gdocs": {"frisket-kernel", "frisket-model"},
+    "frisket-export-gslides": {"frisket-kernel", "frisket-model"},
     "frisket-export-html": {"frisket-kernel", "frisket-model"},
 }
 

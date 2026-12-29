@@ -2,7 +2,7 @@
 rfc: "2026-12-29-slides-grid-and-deck-kernel"
 title: "16:9 Slide Decks, Swiss Grid Templates, Peer-Card Harmonization, and Lean-4 Slide Kernel"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - tknawara
 created: 2026-12-29

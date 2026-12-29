@@ -2,7 +2,7 @@
 rfc: "2026-12-29-patch-algebra-and-gdocs-sync"
 title: "Anchor-Monotone Patch Algebra and Comment-Safe Google Docs Sync"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - tknawara
 created: 2026-12-29

@@ -21,67 +21,67 @@ set_option maxRecDepth 2048
 namespace frisket_kernel
 
 /-- [frisket_kernel::SUB_PER_INCH]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 22:0-22:40
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 23:0-23:40
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_INCH : Std.I32 := 3657600#i32
 
 /-- [frisket_kernel::SUB_PER_MM]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 25:0-25:36
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 26:0-26:36
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_MM : Std.I32 := 144000#i32
 
 /-- [frisket_kernel::SUB_PER_PT]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 28:0-28:35
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 29:0-29:35
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_PT : Std.I32 := 50800#i32
 
 /-- [frisket_kernel::SUB_PER_SCENE]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 31:0-31:38
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 32:0-32:38
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_SCENE : Std.I32 := 38100#i32
 
 /-- [frisket_kernel::SUB_PER_TWIP]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 34:0-34:36
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 35:0-35:36
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_TWIP : Std.I32 := 2540#i32
 
 /-- [frisket_kernel::SUB_PER_EMU]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 37:0-37:31
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 38:0-38:31
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_EMU : Std.I32 := 4#i32
 
 /-- [frisket_kernel::COORD_LIMIT]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 40:0-40:41
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 41:0-41:41
     Visibility: public -/
 @[global_simps, irreducible] def COORD_LIMIT : Std.I32 := 536870912#i32
 
 /-- [frisket_kernel::MAX_PT]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 43:0-43:31
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 44:0-44:31
     Visibility: public -/
 @[global_simps, irreducible] def MAX_PT : Std.I32 := 42273#i32
 
 /-- [frisket_kernel::MAX_SCENE]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 46:0-46:34
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 47:0-47:34
     Visibility: public -/
 @[global_simps, irreducible] def MAX_SCENE : Std.I32 := 56364#i32
 
 /-- [frisket_kernel::MAX_TWIP]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 49:0-49:34
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 50:0-50:34
     Visibility: public -/
 @[global_simps, irreducible] def MAX_TWIP : Std.I32 := 845466#i32
 
 /-- [frisket_kernel::MAX_MM]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 52:0-52:31
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 53:0-53:31
     Visibility: public -/
 @[global_simps, irreducible] def MAX_MM : Std.I32 := 14913#i32
 
 /-- [frisket_kernel::MAX_EMU]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 55:0-55:37
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 56:0-56:37
     Visibility: public -/
 @[global_simps, irreducible] def MAX_EMU : Std.I32 := 536870911#i32
 
 /-- [frisket_kernel::pt_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 59:0-67:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 60:0-68:1
     Visibility: public -/
 def pt_to_sub (pt : Std.I32) : Result Std.I32 := do
   if pt > MAX_PT
@@ -93,7 +93,7 @@ def pt_to_sub (pt : Std.I32) : Result Std.I32 := do
     else pt * SUB_PER_PT
 
 /-- [frisket_kernel::scene_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 71:0-79:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 72:0-80:1
     Visibility: public -/
 def scene_to_sub (units : Std.I32) : Result Std.I32 := do
   if units > MAX_SCENE
@@ -105,7 +105,7 @@ def scene_to_sub (units : Std.I32) : Result Std.I32 := do
     else units * SUB_PER_SCENE
 
 /-- [frisket_kernel::twip_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 83:0-91:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 84:0-92:1
     Visibility: public -/
 def twip_to_sub (twips : Std.I32) : Result Std.I32 := do
   if twips > MAX_TWIP
@@ -117,7 +117,7 @@ def twip_to_sub (twips : Std.I32) : Result Std.I32 := do
     else twips * SUB_PER_TWIP
 
 /-- [frisket_kernel::mm_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 95:0-103:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 96:0-104:1
     Visibility: public -/
 def mm_to_sub (mm : Std.I32) : Result Std.I32 := do
   if mm > MAX_MM
@@ -129,7 +129,7 @@ def mm_to_sub (mm : Std.I32) : Result Std.I32 := do
     else mm * SUB_PER_MM
 
 /-- [frisket_kernel::emu_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 107:0-115:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 108:0-116:1
     Visibility: public -/
 def emu_to_sub (emu : Std.I32) : Result Std.I32 := do
   if emu > MAX_EMU
@@ -139,6 +139,83 @@ def emu_to_sub (emu : Std.I32) : Result Std.I32 := do
     if emu < i
     then ok core.num.I32.MIN
     else emu * SUB_PER_EMU
+
+/-- [frisket_kernel::patch::MAX_UTF16_LEN]
+    Source: 'crates/frisket-kernel/src/patch.rs', lines 11:0-11:43
+    Visibility: public -/
+@[global_simps, irreducible] def patch.MAX_UTF16_LEN : Std.U32 := 536870912#u32
+
+/-- [frisket_kernel::patch::utf16_delete_safe]:
+    Source: 'crates/frisket-kernel/src/patch.rs', lines 16:0-28:1
+    Visibility: public -/
+def patch.utf16_delete_safe
+  (start : Std.U32) («end» : Std.U32) (doc_len : Std.U32) : Result Bool := do
+  if doc_len < 2#u32
+  then ok false
+  else
+    if doc_len > patch.MAX_UTF16_LEN
+    then ok false
+    else if start >= «end»
+         then ok false
+         else ok («end» < doc_len)
+
+/-- [frisket_kernel::patch::comment_anchor_survives]:
+    Source: 'crates/frisket-kernel/src/patch.rs', lines 33:0-49:1
+    Visibility: public -/
+def patch.comment_anchor_survives
+  (del_start : Std.U32) (del_end : Std.U32) (anchor_start : Std.U32)
+  (anchor_end : Std.U32) :
+  Result Bool
+  := do
+  if anchor_start >= anchor_end
+  then ok false
+  else
+    if del_start > del_end
+    then ok false
+    else
+      if del_start <= anchor_start
+      then if anchor_end <= del_end
+           then ok false
+           else ok true
+      else ok true
+
+/-- [frisket_kernel::patch::patch_length_delta_ok]:
+    Source: 'crates/frisket-kernel/src/patch.rs', lines 54:0-67:1
+    Visibility: public -/
+def patch.patch_length_delta_ok
+  (old_len : Std.U32) (del_len : Std.U32) (ins_len : Std.U32)
+  (new_len : Std.U32) :
+  Result Bool
+  := do
+  if old_len > patch.MAX_UTF16_LEN
+  then ok false
+  else
+    if ins_len > patch.MAX_UTF16_LEN
+    then ok false
+    else
+      if del_len > old_len
+      then ok false
+      else
+        let kept ← old_len - del_len
+        let total ← kept + ins_len
+        ok (total = new_len)
+
+/-- [frisket_kernel::patch::slide_object_patch_safe]:
+    Source: 'crates/frisket-kernel/src/patch.rs', lines 75:0-92:1
+    Visibility: public -/
+def patch.slide_object_patch_safe
+  (slide_exists : Bool) (obj_exists : Bool) (same_kind : Bool)
+  (has_unresolved_comment : Bool) (deletes_obj : Bool) :
+  Result Bool
+  := do
+  if slide_exists
+  then
+    if obj_exists
+    then if deletes_obj
+         then ok (¬ has_unresolved_comment)
+         else ok same_kind
+    else ok false
+  else ok false
 
 /-- [frisket_kernel::sema::BLOCK_DOCUMENT]
     Source: 'crates/frisket-kernel/src/sema.rs', lines 4:0-4:33

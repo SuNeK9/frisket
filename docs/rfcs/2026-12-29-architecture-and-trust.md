@@ -2,7 +2,7 @@
 rfc: "2026-12-29-architecture-and-trust"
 title: "Architecture, Calculi, and Trust Boundary"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - tknawara
 created: 2026-12-29

@@ -30,6 +30,10 @@ pub struct Frontmatter {
     pub theme: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slide_size: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<u8>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cite: BTreeMap<String, String>,
     pub meta: BTreeMap<String, String>,
 }
 

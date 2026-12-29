@@ -30,6 +30,9 @@ struct RawFrontmatter {
     kind: Option<String>,
     theme: Option<String>,
     slide_size: Option<String>,
+    columns: Option<u8>,
+    #[serde(default)]
+    cite: BTreeMap<String, String>,
     #[serde(default)]
     meta: BTreeMap<String, String>,
 }
@@ -140,6 +143,8 @@ fn parse_frontmatter(
             kind: raw.kind,
             theme: raw.theme,
             slide_size: raw.slide_size,
+            columns: raw.columns,
+            cite: raw.cite,
             meta: raw.meta,
         }),
         Err(e) => {
@@ -305,7 +310,8 @@ fn parse_code_fence(lines: &[LineRec<'_>], pos: &mut usize, diags: &mut Vec<Diag
 fn parse_math_block(lines: &[LineRec<'_>], pos: &mut usize, diags: &mut Vec<Diagnostic>) -> Block {
     let line = lines[*pos];
     let after = line.text.strip_prefix("$$").unwrap_or("");
-    let (_, id) = split_trailing_id(after.trim());
+    let (_, raw_id) = split_trailing_id(after.trim());
+    let id = raw_id.map(|s| s.strip_prefix("eq:").unwrap_or(&s).to_owned());
     *pos += 1;
     let (math_lines, end_byte, closed) = collect_fenced(lines, pos, "$$", line.end);
     if !closed {

@@ -2,7 +2,7 @@
 rfc: "2026-12-29-source-grammar-and-sema"
 title: "Formal LL(2) Source Grammar, Parser, and Static Semantics"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - tknawara
 created: 2026-12-29

@@ -2,7 +2,7 @@
 rfc: "2026-12-29-pptx-and-gslides-sync"
 title: "Deterministic DrawingML .pptx Exporter and Object-ID Comment-Safe Google Slides Sync"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - tknawara
 created: 2026-12-29

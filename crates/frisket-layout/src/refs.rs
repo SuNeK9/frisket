@@ -16,6 +16,12 @@ pub(crate) struct RefLabels {
 impl RefLabels {
     pub(crate) fn build(doc: &Document) -> Self {
         let mut labels = BTreeMap::new();
+        for (idx, cite_key) in doc.frontmatter.cite.keys().enumerate() {
+            labels.insert(
+                (RefNamespace::Cite, cite_key.clone()),
+                format!("[{}]", idx + 1),
+            );
+        }
         let (mut h1, mut h2, mut h3) = (0u32, 0u32, 0u32);
         let (mut fig_n, mut tbl_n, mut eq_n, mut thm_n) = (0u32, 0u32, 0u32, 0u32);
 

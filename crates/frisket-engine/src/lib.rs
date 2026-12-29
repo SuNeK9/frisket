@@ -5,6 +5,7 @@
 pub mod before;
 pub mod deck_pipe;
 pub mod fix;
+pub mod reconcile;
 mod tympan_bridge;
 
 use frisket_export_gdocs::encode_patch_bundle;
@@ -29,6 +30,9 @@ pub use deck_pipe::{
     render_deck_pdf_with_assets, render_deck_pptx_with_assets,
 };
 pub use fix::{HARD_MAX_ROUNDS, fix_source};
+pub use reconcile::{
+    reconcile_doc_snapshot, reconcile_slide_snapshot, reconcile_snapshot_json, render_source_typst,
+};
 
 /// Compiled-in one-page authoring manual (`frisket guide`), self-tested in unit tests.
 pub const GUIDE: &str = "\

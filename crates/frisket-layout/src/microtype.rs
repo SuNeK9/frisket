@@ -66,6 +66,16 @@ pub fn typeset_prose(input: &str) -> String {
     bind_unit_ties(&out)
 }
 
+/// Optical left-margin hanging punctuation offset in sub-units (`#19`): opening curly quotes hang
+/// `-35% em` into the left margin so body columns align visually along letter stems.
+#[must_use]
+pub fn hanging_left_offset_sub(first_char: char, em_sub: i32) -> i32 {
+    match first_char {
+        '\u{201C}' | '\u{2018}' => -(em_sub.saturating_mul(35) / 100),
+        _ => 0,
+    }
+}
+
 fn bind_unit_ties(s: &str) -> String {
     let words: Vec<&str> = s.split(' ').collect();
     if words.len() <= 1 {

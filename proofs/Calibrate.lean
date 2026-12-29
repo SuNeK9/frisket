@@ -99,6 +99,22 @@ def calSpecs : List ClaimSpec := [
     theorems := [`Frisket.Kernel.optical_slack_2_3_ok_spec],
     total := some `Frisket.Kernel.optical_slack_2_3_ok_spec,
     mutants := ["optical-2-3-allows-negative", "optical-2-3-ignores-bottom"] },
+  { fn := `frisket_kernel.patch.utf16_delete_safe,
+    theorems := [`Frisket.Kernel.utf16_delete_safe_spec],
+    total := some `Frisket.Kernel.utf16_delete_safe_spec,
+    mutants := ["utf16-delete-allows-terminal-newline", "utf16-delete-allows-empty"] },
+  { fn := `frisket_kernel.patch.comment_anchor_survives,
+    theorems := [`Frisket.Kernel.comment_anchor_survives_spec],
+    total := some `Frisket.Kernel.comment_anchor_survives_spec,
+    mutants := ["comment-allows-full-wipe", "comment-allows-empty-anchor"] },
+  { fn := `frisket_kernel.patch.patch_length_delta_ok,
+    theorems := [`Frisket.Kernel.patch_length_delta_ok_spec],
+    total := some `Frisket.Kernel.patch_length_delta_ok_spec,
+    mutants := ["patch-delta-ignores-del", "patch-delta-allows-underflow"] },
+  { fn := `frisket_kernel.patch.slide_object_patch_safe,
+    theorems := [`Frisket.Kernel.slide_object_patch_safe_spec],
+    total := some `Frisket.Kernel.slide_object_patch_safe_spec,
+    mutants := ["slide-patch-deletes-commented", "slide-patch-ignores-kind"] },
 ]
 
 run_cmd runCalibration `Extracted `Proofs calSpecs
