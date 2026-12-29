@@ -180,7 +180,11 @@ fn collect_headings(doc: &PlacedDoc, page_h: f32) -> Vec<(u32, String, f32)> {
         .filter_map(|b| match &b.kind {
             PlacedKind::Heading { number, text, .. } => Some((
                 b.page,
-                format!("{number} {text}"),
+                if number.is_empty() {
+                    text.clone()
+                } else {
+                    format!("{number} {text}")
+                },
                 page_h - sub_to_pt(b.rect.y0),
             )),
             _ => None,

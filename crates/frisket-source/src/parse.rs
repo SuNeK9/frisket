@@ -31,6 +31,7 @@ struct RawFrontmatter {
     theme: Option<String>,
     slide_size: Option<String>,
     columns: Option<u8>,
+    numbering: Option<bool>,
     #[serde(default)]
     cite: BTreeMap<String, String>,
     #[serde(default)]
@@ -144,6 +145,7 @@ fn parse_frontmatter(
             theme: raw.theme,
             slide_size: raw.slide_size,
             columns: raw.columns,
+            numbering: raw.numbering,
             cite: raw.cite,
             meta: raw.meta,
         }),

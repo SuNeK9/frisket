@@ -79,7 +79,14 @@ pub fn layout_document(
     }
     let page1_top_y = cursor_y;
 
-    let mut counters = Counters::default();
+    let numbered = doc
+        .frontmatter
+        .numbering
+        .unwrap_or_else(|| doc.frontmatter.kind.as_deref() == Some("paper"));
+    let mut counters = Counters {
+        numbered,
+        ..Counters::default()
+    };
     for (idx, block) in doc.blocks.iter().enumerate() {
         let active_bounds = column_bounds(page_bounds, col, col_w, col_gutter, two_col);
         let mut mb = measure_block(
@@ -316,7 +323,13 @@ fn build_reading(placed: &[PlacedBlock], page_count: u32, bounds: Rect) -> Vec<R
 fn summarize_kind(kind: &PlacedKind) -> Option<String> {
     match kind {
         PlacedKind::TitleBanner { title, .. } => Some(format!("Title '{title}'")),
-        PlacedKind::Heading { number, text, .. } => Some(format!("§{number} '{text}'")),
+        PlacedKind::Heading { number, text, .. } => {
+            if number.is_empty() {
+                Some(format!("Heading '{text}'"))
+            } else {
+                Some(format!("§{number} '{text}'"))
+            }
+        }
         PlacedKind::Table {
             col_widths_sub,
             rows,

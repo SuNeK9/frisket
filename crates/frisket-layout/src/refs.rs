@@ -109,6 +109,48 @@ pub(crate) fn bump_heading(level: u8, h1: &mut u32, h2: &mut u32, h3: &mut u32) 
     }
 }
 
+/// Format section number string (or empty string when section numbering is disabled).
+pub(crate) fn format_section_num_opt(
+    numbered: bool,
+    level: u8,
+    h1: u32,
+    h2: u32,
+    h3: u32,
+) -> String {
+    if !numbered {
+        return String::new();
+    }
+    format_section_num(level, h1, h2, h3)
+}
+
+/// Returns `(space_before, space_after, font_size_sub, line_height_sub)` for a heading level.
+pub(crate) fn heading_metrics(
+    level: u8,
+    kit: &frisket_model::layout::KitSpec,
+) -> (i32, i32, i32, i32) {
+    let s = &kit.scale;
+    match level {
+        1 => (
+            s.h1_before_sub,
+            s.h1_after_sub,
+            s.h1_size_sub,
+            frisket_kernel::pt_to_sub(21),
+        ),
+        2 => (
+            s.h2_before_sub,
+            s.h2_after_sub,
+            s.h2_size_sub,
+            frisket_kernel::pt_to_sub(18),
+        ),
+        _ => (
+            s.h3_before_sub,
+            s.h3_after_sub,
+            s.h3_size_sub,
+            frisket_kernel::pt_to_sub(15),
+        ),
+    }
+}
+
 pub(crate) fn format_section_num(level: u8, h1: u32, h2: u32, h3: u32) -> String {
     match level {
         1 => format!("{h1}"),

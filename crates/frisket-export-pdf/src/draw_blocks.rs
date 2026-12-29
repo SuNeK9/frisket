@@ -103,16 +103,20 @@ pub(crate) fn draw_heading(
         _ => (sub_to_pt(kit.scale.h3_size_sub), 15.0),
     };
     let y = top_y - sz;
-    let num_w = (number.len() as f32) * sz * 0.62 + 8.0;
-    draw_text(
-        content,
-        PdfFontSlot::Regular,
-        sz,
-        x0,
-        y,
-        hex_rgb(&kit.palette.muted_hex),
-        &enc.encode(PdfFontSlot::Regular, number),
-    );
+    let num_w = if number.is_empty() {
+        0.0
+    } else {
+        draw_text(
+            content,
+            PdfFontSlot::Regular,
+            sz,
+            x0,
+            y,
+            hex_rgb(&kit.palette.muted_hex),
+            &enc.encode(PdfFontSlot::Regular, number),
+        );
+        (number.len() as f32) * sz * 0.62 + 8.0
+    };
     let ink = hex_rgb(&kit.palette.ink_hex);
     for (idx, line) in text.lines().enumerate() {
         draw_text(
