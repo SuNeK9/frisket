@@ -260,11 +260,23 @@ pub(crate) fn draw_placed_line_styled(
             RunStyle::Code => {
                 let sz = sub_to_pt(kit.scale.mono_size_sub);
                 let ph = sz + 4.5;
-                content.set_fill_rgb(surf.0, surf.1, surf.2);
+                let (bg, border, fg) = run
+                    .role
+                    .as_deref()
+                    .and_then(|role| kit.role(role))
+                    .map(|r| {
+                        (
+                            hex_rgb(&r.wash_hex),
+                            hex_rgb(&r.border_hex),
+                            hex_rgb(&r.text_hex),
+                        )
+                    })
+                    .unwrap_or((surf, rule, ink));
+                content.set_fill_rgb(bg.0, bg.1, bg.2);
                 emit_rounded_rect_path(content, x, y - 2.5, w, ph, 2.5);
                 content.fill_nonzero();
-                content.set_stroke_rgb(rule.0, rule.1, rule.2);
-                content.set_line_width(0.4);
+                content.set_stroke_rgb(border.0, border.1, border.2);
+                content.set_line_width(if run.role.is_some() { 0.5 } else { 0.4 });
                 emit_rounded_rect_path(content, x, y - 2.5, w, ph, 2.5);
                 content.stroke();
                 draw_text(
@@ -273,7 +285,7 @@ pub(crate) fn draw_placed_line_styled(
                     sz,
                     x + 3.0,
                     y,
-                    ink,
+                    fg,
                     &enc.encode(PdfFontSlot::Mono, &run.text),
                 );
             }

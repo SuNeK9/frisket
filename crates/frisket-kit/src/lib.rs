@@ -55,11 +55,19 @@ pub const SOURCE_SERIF_BOLD_TTF: &[u8] =
 pub const SOURCE_SERIF_ITALIC_TTF: &[u8] =
     include_bytes!("../../../kits/frisket/fonts/SourceSerif4-Italic-Variable.ttf");
 
-/// Bundled DM Sans Regular (static `wght=400`) OFL font bytes (for `kit = "executive"`).
+/// Bundled Plus Jakarta Sans Regular (static `wght=400`) OFL font bytes (for `kit = "executive"`).
+pub const PLUS_JAKARTA_REGULAR_TTF: &[u8] =
+    include_bytes!("../../../kits/frisket/fonts/PlusJakartaSans-Regular.ttf");
+
+/// Bundled Plus Jakarta Sans Bold (static `wght=700`) OFL font bytes (for `kit = "executive"`).
+pub const PLUS_JAKARTA_BOLD_TTF: &[u8] =
+    include_bytes!("../../../kits/frisket/fonts/PlusJakartaSans-Bold.ttf");
+
+/// Bundled DM Sans Regular (static `wght=400`) OFL font bytes.
 pub const DM_SANS_REGULAR_TTF: &[u8] =
     include_bytes!("../../../kits/frisket/fonts/DMSans-Regular.ttf");
 
-/// Bundled DM Sans Bold (static `wght=700`) OFL font bytes (for `kit = "executive"`).
+/// Bundled DM Sans Bold (static `wght=700`) OFL font bytes.
 pub const DM_SANS_BOLD_TTF: &[u8] = include_bytes!("../../../kits/frisket/fonts/DMSans-Bold.ttf");
 
 /// Fonts verified to exist natively in Google Docs (`WeightedFontFamily`) and as OFL `.ttf`s.
@@ -294,7 +302,7 @@ pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
             name: "executive".to_owned(),
             fonts: KitFonts {
                 body: "Inter".to_owned(),
-                heading: "DM Sans".to_owned(),
+                heading: "Plus Jakarta Sans".to_owned(),
                 mono: "JetBrains Mono".to_owned(),
                 math: "Noto Sans Math".to_owned(),
             },

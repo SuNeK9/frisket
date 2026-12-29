@@ -12,9 +12,10 @@ use frisket_export_gdocs::encode_patch_bundle;
 use frisket_export_html::{render_html_with_assets, render_html_workbench_with_assets};
 use frisket_export_pdf::{PdfFonts, plan_pdf_pages, render_pdf_with_drawings};
 use frisket_kit::{
-    DM_SANS_BOLD_TTF, DM_SANS_REGULAR_TTF, INTER_BOLD_TTF, SOURCE_SERIF_BOLD_TTF,
-    SOURCE_SERIF_ITALIC_TTF, SOURCE_SERIF_REGULAR_TTF, check_role_name, inter_italic_ttf,
-    inter_regular_ttf, jetbrains_mono_ttf, resolve_kit,
+    DM_SANS_BOLD_TTF, DM_SANS_REGULAR_TTF, INTER_BOLD_TTF, PLUS_JAKARTA_BOLD_TTF,
+    PLUS_JAKARTA_REGULAR_TTF, SOURCE_SERIF_BOLD_TTF, SOURCE_SERIF_ITALIC_TTF,
+    SOURCE_SERIF_REGULAR_TTF, check_role_name, inter_italic_ttf, inter_regular_ttf,
+    jetbrains_mono_ttf, resolve_kit,
 };
 use frisket_layout::layout_document;
 use frisket_layout::measure::FontBundle;
@@ -47,7 +48,7 @@ and spacing. Unknown keys, raw HTML (`<div>`, `<!--`), tabs, and `####` headings
 +++
 title = \"Order Pipeline v2\"
 subtitle = \"Cut p99 settlement latency below 400 ms\"
-kit = \"frisket\"          # built-in: \"frisket\" (Inter) | \"editorial\" (Source Serif 4 + Inter) | \"executive\" (DM Sans + Inter)
+kit = \"frisket\"          # \"frisket\" (Inter) | \"executive\" (Plus Jakarta Sans + Inter) | \"editorial\" (Source Serif 4 + Inter)
 page = \"letter\"          # \"letter\" (468pt) | \"a4\" | \"pageless\" (612pt fluid Google Docs) | \"wide\"
 kind = \"rfc\"
 
@@ -59,7 +60,7 @@ status = \"In Review\"
 # Architecture {#arch}
 
 See @fig:pipeline and @sec:arch for the 50~ms budget with **bold**, *italic*, `code`,
-and [Accepted]{ badge = jade }.
+[ledger-queue]{ service = iris }, and [Accepted]{ badge = jade }.
 
 ::: callout { role = decision, title = \"TL;DR\" }
 We replace polling with an event-driven ledger queue.
@@ -104,6 +105,7 @@ pub(crate) fn layout_fonts_for(kit: &KitSpec) -> FontBundle<'static> {
         _ => (inter_regular_ttf(), INTER_BOLD_TTF, inter_italic_ttf()),
     };
     let (heading_regular, heading_bold) = match kit.fonts.heading.as_str() {
+        "Plus Jakarta Sans" => (PLUS_JAKARTA_REGULAR_TTF, PLUS_JAKARTA_BOLD_TTF),
         "DM Sans" => (DM_SANS_REGULAR_TTF, DM_SANS_BOLD_TTF),
         "Source Serif 4" => (SOURCE_SERIF_REGULAR_TTF, SOURCE_SERIF_BOLD_TTF),
         _ => (inter_regular_ttf(), INTER_BOLD_TTF),
@@ -267,10 +269,13 @@ fn check_inline_roles(
     for inline in inlines {
         match inline {
             Inline::RoleSpan { attrs, text } => {
-                if let Some(AttrValue::Ident(r) | AttrValue::Str(r)) = attrs.get("badge")
-                    && let Some(d) = check_role_name(r, kit, Some(find_token_span(src, span, r)))
-                {
-                    diags.push(d);
+                for key in ["badge", "service", "code", "chip"] {
+                    if let Some(AttrValue::Ident(r) | AttrValue::Str(r)) = attrs.get(key)
+                        && let Some(d) =
+                            check_role_name(r, kit, Some(find_token_span(src, span, r)))
+                    {
+                        diags.push(d);
+                    }
                 }
                 check_inline_roles(src, text, kit, span, diags);
             }

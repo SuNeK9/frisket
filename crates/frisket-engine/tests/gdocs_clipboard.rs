@@ -126,3 +126,33 @@ kind = "rfc"
         "tables must not hardcode narrow fixed pt widths"
     );
 }
+
+#[test]
+fn executive_kit_uses_plus_jakarta_sans_inter_and_colored_service_chips() {
+    let src = r#"+++
+title = "Order Pipeline v2"
+kit = "executive"
+page = "pageless"
+kind = "rfc"
++++
+
+# Service Topology
+
+Requests enter [edge-gateway]{ service = blue }, enqueue in [ledger-queue]{ chip = iris },
+and commit via [append-ledger]{ code = jade }.
+"#;
+    let (html, report) = render_source_html_with_assets(src, &AssetMap::default());
+    assert!(
+        report.ok,
+        "executive report failed: {:?}",
+        report.diagnostics
+    );
+    let html = html.expect("html");
+    assert!(
+        html.contains("font-family:'Plus Jakarta Sans',sans-serif;font-size:16pt;font-weight:700;")
+    );
+    assert!(html.contains("font-family:'Inter',sans-serif;font-size:10.5pt;"));
+    assert!(html.contains("font-family:'JetBrains Mono',monospace;font-size:9pt;font-weight:700;color:#163B7A;background-color:#EAF2FF;\">&#160;edge-gateway&#160;</span>"));
+    assert!(html.contains("font-family:'JetBrains Mono',monospace;font-size:9pt;font-weight:700;color:#3B1E78;background-color:#F1ECFC;\">&#160;ledger-queue&#160;</span>"));
+    assert!(html.contains("font-family:'JetBrains Mono',monospace;font-size:9pt;font-weight:700;color:#0E4B3E;background-color:#E6F6F2;\">&#160;append-ledger&#160;</span>"));
+}

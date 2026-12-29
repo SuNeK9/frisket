@@ -238,6 +238,18 @@ fn push_role_span(
             role: Some(brole.clone()),
             width_sub: 0,
         });
+    } else if let Some(AttrValue::Ident(crole) | AttrValue::Str(crole)) = attrs
+        .get("service")
+        .or_else(|| attrs.get("code"))
+        .or_else(|| attrs.get("chip"))
+    {
+        let label = flatten_runs(&inlines_to_runs(text, refs));
+        out.push(PlacedRun {
+            text: label,
+            style: RunStyle::Code,
+            role: Some(crole.clone()),
+            width_sub: 0,
+        });
     } else {
         push_inlines(text, style, role.clone(), refs, out);
     }

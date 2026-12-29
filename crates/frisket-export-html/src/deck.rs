@@ -310,17 +310,42 @@ fn render_deck_lines(lines: &[PlacedLine], kit: &KitSpec, out: &mut String) {
             match run.style {
                 RunStyle::Bold => out.push_str(&format!("<strong>{}</strong>", esc(&run.text))),
                 RunStyle::Italic => out.push_str(&format!("<em>{}</em>", esc(&run.text))),
-                RunStyle::Code | RunStyle::Math => out.push_str(&format!(
-                    "<code style=\"font-family:{mf};font-size:0.88em;background:{};padding:1px 4px;border-radius:3px;\">{}</code>",
-                    kit.palette.surface_hex,
-                    esc(&run.text)
-                )),
+                RunStyle::Code | RunStyle::Math => {
+                    let (bg, fg, border) = run
+                        .role
+                        .as_deref()
+                        .and_then(|role| kit.role(role))
+                        .map(|r| {
+                            (
+                                r.wash_hex.as_str(),
+                                r.text_hex.as_str(),
+                                r.border_hex.as_str(),
+                            )
+                        })
+                        .unwrap_or((
+                            kit.palette.surface_hex.as_str(),
+                            kit.palette.ink_hex.as_str(),
+                            kit.palette.rule_hex.as_str(),
+                        ));
+                    let wt = if run.role.is_some() {
+                        "font-weight:600;"
+                    } else {
+                        ""
+                    };
+                    out.push_str(&format!(
+                        "<code style=\"font-family:{mf};font-size:0.88em;{wt}background:{bg};color:{fg};border:1px solid {border};padding:1px 5px;border-radius:4px;\">{}</code>",
+                        esc(&run.text)
+                    ));
+                }
                 RunStyle::Badge => {
                     let role = run.role.as_deref().unwrap_or("slate");
                     let (wash, txt) = kit
                         .role(role)
                         .map(|r| (r.wash_hex.as_str(), r.text_hex.as_str()))
-                        .unwrap_or((kit.palette.surface_hex.as_str(), kit.palette.ink_hex.as_str()));
+                        .unwrap_or((
+                            kit.palette.surface_hex.as_str(),
+                            kit.palette.ink_hex.as_str(),
+                        ));
                     out.push_str(&format!(
                         "<span style=\"font-family:{hf};font-size:0.82em;font-weight:700;background:{wash};color:{txt};padding:1px 7px;border-radius:999px;\">{}</span>",
                         esc(&run.text)

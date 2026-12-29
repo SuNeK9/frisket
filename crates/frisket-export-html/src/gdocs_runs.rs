@@ -91,11 +91,24 @@ fn render_run_html(
             "<span style=\"font-family:{prose_font};font-size:{size_pt};font-weight:400;font-style:italic;color:{ink};background-color:transparent;\">{}</span>",
             escape_html(&run.text)
         )),
-        RunStyle::Code => out.push_str(&format!(
-            "<span style=\"font-family:{mf};font-size:9pt;font-weight:400;color:{ink};background-color:{};\">&#160;{}&#160;</span>",
-            kit.palette.surface_hex,
-            escape_html(&run.text)
-        )),
+        RunStyle::Code => {
+            if let Some(role) = run.role.as_deref() {
+                let (wash, txt) = kit
+                    .role(role)
+                    .map(|r| (r.wash_hex.as_str(), r.text_hex.as_str()))
+                    .unwrap_or((kit.palette.surface_hex.as_str(), ink.as_str()));
+                out.push_str(&format!(
+                    "<span style=\"font-family:{mf};font-size:9pt;font-weight:700;color:{txt};background-color:{wash};\">&#160;{}&#160;</span>",
+                    escape_html(&run.text)
+                ));
+            } else {
+                out.push_str(&format!(
+                    "<span style=\"font-family:{mf};font-size:9pt;font-weight:400;color:{ink};background-color:{};\">&#160;{}&#160;</span>",
+                    kit.palette.surface_hex,
+                    escape_html(&run.text)
+                ));
+            }
+        }
         RunStyle::Badge => {
             let role = run.role.as_deref().unwrap_or("slate");
             let (wash, txt) = kit

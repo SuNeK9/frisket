@@ -73,17 +73,26 @@ fn measure_columns(
         for (c, cell) in row.iter().enumerate().take(ncols) {
             let runs = inlines_to_runs(cell, refs);
             let txt = flatten_runs(&runs);
-            let extra = if runs.iter().any(|r| r.style == RunStyle::Badge) {
+            let has_code = runs.iter().any(|r| r.style == RunStyle::Code);
+            let has_badge = runs.iter().any(|r| r.style == RunStyle::Badge);
+            let cell_face = if has_code { FaceKind::Mono } else { face };
+            let extra = if has_code {
+                pt_to_sub(18)
+            } else if has_badge {
                 pt_to_sub(12)
             } else {
                 0
             };
             let full = measurer
-                .width_sub(&txt, face, cell_size)
+                .width_sub(&txt, cell_face, cell_size)
                 .saturating_add(extra);
             max_w[c] = max_w[c].max(full);
             for word in txt.split_whitespace() {
-                min_w[c] = min_w[c].max(measurer.width_sub(word, face, cell_size));
+                min_w[c] = min_w[c].max(
+                    measurer
+                        .width_sub(word, cell_face, cell_size)
+                        .saturating_add(extra),
+                );
             }
         }
     }
