@@ -66,9 +66,9 @@ fn measure_columns(
         .enumerate()
     {
         let face = if r_idx == 0 {
-            FaceKind::Bold
+            FaceKind::HeadingBold
         } else {
-            FaceKind::Regular
+            FaceKind::HeadingRegular
         };
         for (c, cell) in row.iter().enumerate().take(ncols) {
             let runs = inlines_to_runs(cell, refs);

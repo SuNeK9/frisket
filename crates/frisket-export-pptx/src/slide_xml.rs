@@ -8,7 +8,7 @@ use frisket_model::deck::{
 };
 use frisket_model::layout::{KitSpec, PlacedLine};
 
-use crate::shapes::{pic_shape, rect_shape, table_frame, text_box};
+use crate::shapes::{RichPara, pic_shape, rect_shape, rich_text_box, table_frame, text_box};
 use crate::xml::{hex6, sub_to_emu, xml_esc};
 
 /// Build `ppt/slides/slide{N}.xml` and its relationship entries.
@@ -19,9 +19,9 @@ pub(crate) fn build_slide_xml(
 ) -> (String, Vec<(String, String, String)>) {
     let kit = &deck.kit;
     let paper = hex6(&kit.palette.paper_hex);
-    let accent = hex6(&kit.palette.accent_hex);
     let ink = hex6(&kit.palette.ink_hex);
     let muted = hex6(&kit.palette.muted_hex);
+    let rule = hex6(&kit.palette.rule_hex);
     let page_w = sub_to_emu(kit.page.width_sub);
     let mx = sub_to_emu(kit.page.margin_x_sub);
     let my = sub_to_emu(kit.page.margin_y_sub);
@@ -35,21 +35,8 @@ pub(crate) fn build_slide_xml(
     let mut next_shape_id = 2u32;
 
     let mut body = String::new();
-    // Top 3pt accent bar across slide canvas.
-    body.push_str(&rect_shape(
-        next_shape_id,
-        "accent-bar",
-        0,
-        0,
-        page_w,
-        sub_to_emu(pt_to_sub(3)),
-        &accent,
-        None,
-        false,
-    ));
-    next_shape_id += 1;
 
-    // Slide header title for content templates.
+    // Slide header title + subtle editorial hairline for content templates.
     if !slide.title_lines.is_empty()
         && !matches!(
             slide.template,
@@ -57,6 +44,7 @@ pub(crate) fn build_slide_xml(
         )
     {
         let title_w = page_w - 2 * mx;
+        let h1_c = (i64::from(kit.scale.h1_size_sub) * 100 / i64::from(SUB_PER_PT)).max(2400);
         let title_h = sub_to_emu(pt_to_sub(34) * (slide.title_lines.len() as i32));
         body.push_str(&text_box(
             next_shape_id,
@@ -66,10 +54,23 @@ pub(crate) fn build_slide_xml(
             title_w,
             title_h,
             &kit.fonts.heading,
-            2400,
+            h1_c,
             true,
             &ink,
+            "l",
             &slide.title_lines,
+        ));
+        next_shape_id += 1;
+        body.push_str(&rect_shape(
+            next_shape_id,
+            &format!("{}-rule", slide.id),
+            mx,
+            my + title_h + sub_to_emu(pt_to_sub(2)),
+            title_w,
+            6350,
+            &rule,
+            None,
+            None,
         ));
         next_shape_id += 1;
     }
@@ -86,20 +87,22 @@ pub(crate) fn build_slide_xml(
         );
     }
 
-    // Subtle slide number footer.
+    // Subtle right-aligned slide number footer.
     let footer = format!("{} / {}", slide.index, deck.slides.len());
     let fy = sub_to_emu(kit.page.height_sub - pt_to_sub(24));
+    let cap_c = (i64::from(kit.scale.caption_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1050);
     body.push_str(&text_box(
         next_shape_id,
         "slide-footer",
-        page_w - mx - sub_to_emu(pt_to_sub(64)),
+        page_w - mx - sub_to_emu(pt_to_sub(72)),
         fy,
-        sub_to_emu(pt_to_sub(64)),
+        sub_to_emu(pt_to_sub(72)),
         sub_to_emu(pt_to_sub(18)),
-        &kit.fonts.body,
-        1050,
+        &kit.fonts.heading,
+        cap_c,
         false,
         &muted,
+        "r",
         &[footer],
     ));
 
@@ -176,7 +179,7 @@ fn emit_element(
     let cy = sub_to_emu(el.rect.y1 - el.rect.y0).max(1);
     let ink = hex6(&kit.palette.ink_hex);
     let muted = hex6(&kit.palette.muted_hex);
-    let rule = hex6(&kit.palette.rule_hex);
+    let accent = hex6(&kit.palette.accent_hex);
 
     match &el.kind {
         SlideElementKind::HeroTitle {
@@ -184,26 +187,69 @@ fn emit_element(
             subtitle,
             kicker,
         } => {
-            let mut lines = Vec::new();
-            if let Some(k) = kicker {
-                lines.push(k.to_uppercase());
+            body.push_str(&rect_shape(
+                *next_id,
+                &format!("{}-pill", el.object_id),
+                x,
+                y,
+                sub_to_emu(pt_to_sub(32)),
+                sub_to_emu(pt_to_sub(3)),
+                &accent,
+                None,
+                Some(50000),
+            ));
+            *next_id += 1;
+
+            let kicker_up = kicker.as_deref().map(str::to_uppercase);
+            let title_c =
+                (i64::from(kit.scale.h1_size_sub) * 118 / i64::from(SUB_PER_PT)).max(2800);
+            let sub_c =
+                (i64::from(kit.scale.body_size_sub) * 105 / i64::from(SUB_PER_PT)).max(1450);
+            let kick_c =
+                (i64::from(kit.scale.caption_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1050);
+
+            let mut paras = Vec::new();
+            if let Some(ref k) = kicker_up {
+                paras.push(RichPara {
+                    text: k.as_str(),
+                    font: &kit.fonts.heading,
+                    size_hundredths: kick_c,
+                    bold: true,
+                    color_hex: &accent,
+                    align: "l",
+                    space_after_pt: 8,
+                });
             }
-            lines.extend(title_lines.iter().cloned());
+            for tl in title_lines {
+                paras.push(RichPara {
+                    text: tl.as_str(),
+                    font: &kit.fonts.heading,
+                    size_hundredths: title_c,
+                    bold: true,
+                    color_hex: &ink,
+                    align: "l",
+                    space_after_pt: 6,
+                });
+            }
             if let Some(sub) = subtitle {
-                lines.push(sub.clone());
+                paras.push(RichPara {
+                    text: sub.as_str(),
+                    font: &kit.fonts.body,
+                    size_hundredths: sub_c,
+                    bold: false,
+                    color_hex: &muted,
+                    align: "l",
+                    space_after_pt: 0,
+                });
             }
-            body.push_str(&text_box(
+            body.push_str(&rich_text_box(
                 *next_id,
                 &el.object_id,
                 x,
-                y,
+                y + sub_to_emu(pt_to_sub(14)),
                 cx,
-                cy,
-                &kit.fonts.heading,
-                2800,
-                true,
-                &ink,
-                &lines,
+                (cy - sub_to_emu(pt_to_sub(14))).max(1),
+                &paras,
             ));
             *next_id += 1;
         }
@@ -214,58 +260,17 @@ fn emit_element(
             paragraphs,
             bullets,
         } => {
-            let (wash, solid, txt) = kit
-                .role(role)
-                .map(|r| (hex6(&r.wash_hex), hex6(&r.solid_hex), hex6(&r.text_hex)))
-                .unwrap_or_else(|| {
-                    (
-                        hex6(&kit.palette.surface_hex),
-                        hex6(&kit.palette.accent_hex),
-                        ink.clone(),
-                    )
-                });
-            body.push_str(&rect_shape(
-                *next_id,
-                &el.object_id,
-                x,
-                y,
-                cx,
-                cy,
-                &wash,
-                Some(&rule),
-                true,
-            ));
-            *next_id += 1;
-            body.push_str(&rect_shape(
-                *next_id,
-                &format!("{}-bar", el.object_id),
-                x,
-                y,
-                cx,
-                sub_to_emu(pt_to_sub(4)),
-                &solid,
-                None,
-                false,
-            ));
-            *next_id += 1;
-            let mut lines = title_lines.clone();
-            append_lines(&mut lines, paragraphs, false);
-            append_lines(&mut lines, bullets, true);
-            let sz_c = ((*body_size_sub as i64) * 100 / i64::from(SUB_PER_PT)).max(1200);
-            body.push_str(&text_box(
-                *next_id,
-                &format!("{}-txt", el.object_id),
-                x + sub_to_emu(pt_to_sub(10)),
-                y + sub_to_emu(pt_to_sub(10)),
-                (cx - sub_to_emu(pt_to_sub(20))).max(1),
-                (cy - sub_to_emu(pt_to_sub(16))).max(1),
-                &kit.fonts.body,
-                sz_c,
-                false,
-                &txt,
-                &lines,
-            ));
-            *next_id += 1;
+            emit_card(
+                el,
+                role,
+                title_lines,
+                *body_size_sub,
+                paragraphs,
+                bullets,
+                kit,
+                next_id,
+                body,
+            );
         }
         SlideElementKind::TextSlot {
             body_size_sub,
@@ -276,7 +281,7 @@ fn emit_element(
             let mut lines = Vec::new();
             append_lines(&mut lines, paragraphs, false);
             append_lines(&mut lines, bullets, true);
-            let sz_c = ((*body_size_sub as i64) * 100 / i64::from(SUB_PER_PT)).max(1350);
+            let sz_c = (i64::from(*body_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1350);
             body.push_str(&text_box(
                 *next_id,
                 &el.object_id,
@@ -288,6 +293,7 @@ fn emit_element(
                 sz_c,
                 false,
                 &ink,
+                "l",
                 &lines,
             ));
             *next_id += 1;
@@ -334,12 +340,102 @@ fn emit_element(
                     1200,
                     false,
                     &muted,
+                    "l",
                     &[format!("[Figure: {src}] {caption}")],
                 ));
                 *next_id += 1;
             }
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_card(
+    el: &PlacedSlideElement,
+    role: &str,
+    title_lines: &[String],
+    body_size_sub: i32,
+    paragraphs: &[Vec<PlacedLine>],
+    bullets: &[Vec<PlacedLine>],
+    kit: &KitSpec,
+    next_id: &mut u32,
+    body: &mut String,
+) {
+    let x = sub_to_emu(el.rect.x0);
+    let y = sub_to_emu(el.rect.y0);
+    let cx = sub_to_emu(el.rect.x1 - el.rect.x0).max(1);
+    let cy = sub_to_emu(el.rect.y1 - el.rect.y0).max(1);
+    let surf = hex6(&kit.palette.surface_hex);
+    let ink = hex6(&kit.palette.ink_hex);
+    let rule = hex6(&kit.palette.rule_hex);
+    let (border, solid, txt) = kit
+        .role(role)
+        .map(|r| (hex6(&r.border_hex), hex6(&r.solid_hex), hex6(&r.text_hex)))
+        .unwrap_or_else(|| (rule, hex6(&kit.palette.accent_hex), ink.clone()));
+
+    body.push_str(&rect_shape(
+        *next_id,
+        &el.object_id,
+        x,
+        y,
+        cx,
+        cy,
+        &surf,
+        Some(&border),
+        Some(4500),
+    ));
+    *next_id += 1;
+    body.push_str(&rect_shape(
+        *next_id,
+        &format!("{}-pill", el.object_id),
+        x + sub_to_emu(pt_to_sub(14)),
+        y + sub_to_emu(pt_to_sub(12)),
+        sub_to_emu(pt_to_sub(26)),
+        sub_to_emu(pt_to_sub(3)),
+        &solid,
+        None,
+        Some(50000),
+    ));
+    *next_id += 1;
+
+    let mut body_lines = Vec::new();
+    append_lines(&mut body_lines, paragraphs, false);
+    append_lines(&mut body_lines, bullets, true);
+    let title_c = (i64::from(kit.scale.h3_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1400);
+    let body_c = (i64::from(body_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1200);
+    let mut paras: Vec<RichPara<'_>> = title_lines
+        .iter()
+        .map(|tl| RichPara {
+            text: tl.as_str(),
+            font: &kit.fonts.heading,
+            size_hundredths: title_c,
+            bold: true,
+            color_hex: &txt,
+            align: "l",
+            space_after_pt: 6,
+        })
+        .collect();
+    for bl in &body_lines {
+        paras.push(RichPara {
+            text: bl.as_str(),
+            font: &kit.fonts.body,
+            size_hundredths: body_c,
+            bold: false,
+            color_hex: &ink,
+            align: "l",
+            space_after_pt: 4,
+        });
+    }
+    body.push_str(&rich_text_box(
+        *next_id,
+        &format!("{}-txt", el.object_id),
+        x + sub_to_emu(pt_to_sub(14)),
+        y + sub_to_emu(pt_to_sub(22)),
+        (cx - sub_to_emu(pt_to_sub(28))).max(1),
+        (cy - sub_to_emu(pt_to_sub(30))).max(1),
+        &paras,
+    ));
+    *next_id += 1;
 }
 
 fn append_lines(out: &mut Vec<String>, groups: &[Vec<PlacedLine>], bullet: bool) {

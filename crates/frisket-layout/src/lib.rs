@@ -73,7 +73,8 @@ pub fn layout_document(
     let mut cursor_y: i32 = page_bounds.y0;
     let mut placed: Vec<PlacedBlock> = Vec::new();
 
-    if let Some((banner, next_y)) = place_title_banner(doc, page_bounds, page, cursor_y) {
+    if let Some((banner, next_y)) = place_title_banner(doc, page_bounds, page, cursor_y, &measurer)
+    {
         placed.push(banner);
         cursor_y = next_y;
     }
@@ -175,22 +176,59 @@ fn column_bounds(page: Rect, col: u8, col_w: i32, gutter: i32, two_col: bool) ->
     }
 }
 
+fn kind_eyebrow(kind: Option<&str>) -> Option<String> {
+    let raw = kind?.trim();
+    match raw {
+        "" | "doc" | "document" | "deck" => None,
+        "rfc" => Some("REQUEST FOR COMMENTS".to_owned()),
+        "adr" => Some("ARCHITECTURE DECISION RECORD".to_owned()),
+        "paper" => Some("RESEARCH PAPER".to_owned()),
+        "memo" => Some("TECHNICAL MEMO".to_owned()),
+        "report" => Some("TECHNICAL REPORT".to_owned()),
+        "spec" => Some("TECHNICAL SPECIFICATION".to_owned()),
+        other => Some(other.to_uppercase()),
+    }
+}
+
 fn place_title_banner(
     doc: &Document,
     bounds: Rect,
     page: u32,
     cursor_y: i32,
+    measurer: &Measurer<'_>,
 ) -> Option<(PlacedBlock, i32)> {
-    let title = doc.frontmatter.title.as_deref()?;
-    let mut h = pt_to_sub(30);
-    if doc.frontmatter.subtitle.is_some() {
-        h = h.saturating_add(pt_to_sub(18));
+    let raw_title = doc.frontmatter.title.as_deref()?;
+    let measure = bounds.x1.saturating_sub(bounds.x0);
+    let eyebrow = kind_eyebrow(doc.frontmatter.kind.as_deref());
+    let title_lines = crate::balanced::break_balanced(
+        &typeset_prose(raw_title),
+        measure,
+        pt_to_sub(23),
+        crate::measure::FaceKind::HeadingBold,
+        measurer,
+    );
+    let subtitle_lines = doc.frontmatter.subtitle.as_deref().map(|sub| {
+        crate::balanced::break_balanced(
+            &typeset_prose(sub),
+            measure,
+            pt_to_sub(12),
+            crate::measure::FaceKind::Regular,
+            measurer,
+        )
+    });
+
+    let mut h = if eyebrow.is_some() { pt_to_sub(14) } else { 0 };
+    h = h.saturating_add(pt_to_sub(28).saturating_mul(title_lines.len().max(1) as i32));
+    if let Some(ref sl) = subtitle_lines {
+        h = h
+            .saturating_add(pt_to_sub(4))
+            .saturating_add(pt_to_sub(17).saturating_mul(sl.len().max(1) as i32));
     }
     if !doc.frontmatter.meta.is_empty() {
         let rows = doc.frontmatter.meta.len().div_ceil(2) as i32;
         h = h
             .saturating_add(pt_to_sub(18))
-            .saturating_add(rows * pt_to_sub(16));
+            .saturating_add(rows * pt_to_sub(17));
     }
     let rect = Rect {
         x0: bounds.x0,
@@ -203,8 +241,9 @@ fn place_title_banner(
         rect: BoxRect::from(rect),
         keep_with_next: false,
         kind: PlacedKind::TitleBanner {
-            title: typeset_prose(title),
-            subtitle: doc.frontmatter.subtitle.as_deref().map(typeset_prose),
+            eyebrow,
+            title: title_lines.join("\n"),
+            subtitle: subtitle_lines.map(|sl| sl.join("\n")),
             meta: doc.frontmatter.meta.clone(),
         },
     };

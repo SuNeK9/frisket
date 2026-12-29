@@ -211,16 +211,20 @@ fn tokenize_single_run(
 ) {
     if matches!(run.style, RunStyle::Badge | RunStyle::Code) {
         let (face, sz, pad) = if run.style == RunStyle::Code {
-            (FaceKind::Mono, kit.scale.mono_size_sub, pt_to_sub(5))
+            (FaceKind::Mono, kit.scale.mono_size_sub, pt_to_sub(6))
         } else {
-            (FaceKind::Bold, kit.scale.caption_size_sub, pt_to_sub(10))
+            (
+                FaceKind::HeadingBold,
+                kit.scale.caption_size_sub,
+                pt_to_sub(11),
+            )
         };
         words.push(StyledWord {
             text: run.text.clone(),
             style: run.style,
             role: run.role.clone(),
             width_sub: measurer.width_sub(&run.text, face, sz).saturating_add(pad),
-            space_after: true,
+            space_after: false,
         });
         return;
     }

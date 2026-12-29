@@ -160,17 +160,21 @@ pub(crate) fn theme_xml(deck: &PlacedDeck) -> String {
     let body_font = xml_esc(&deck.kit.fonts.body);
     let head_font = xml_esc(&deck.kit.fonts.heading);
     let accent = hex6(&deck.kit.palette.accent_hex);
+    let ink = hex6(&deck.kit.palette.ink_hex);
+    let paper = hex6(&deck.kit.palette.paper_hex);
+    let muted = hex6(&deck.kit.palette.muted_hex);
+    let surf = hex6(&deck.kit.palette.surface_hex);
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
 <a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Frisket\">\n\
   <a:themeElements>\n\
     <a:clrScheme name=\"Frisket\">\n\
-      <a:dk1><a:srgbClr val=\"1D2433\"/></a:dk1><a:lt1><a:srgbClr val=\"FFFFFF\"/></a:lt1>\n\
-      <a:dk2><a:srgbClr val=\"454D61\"/></a:dk2><a:lt2><a:srgbClr val=\"F5F7FA\"/></a:lt2>\n\
-      <a:accent1><a:srgbClr val=\"{accent}\"/></a:accent1><a:accent2><a:srgbClr val=\"2F855A\"/></a:accent2>\n\
-      <a:accent3><a:srgbClr val=\"6B5CA5\"/></a:accent3><a:accent4><a:srgbClr val=\"C05621\"/></a:accent4>\n\
-      <a:accent5><a:srgbClr val=\"C53030\"/></a:accent5><a:accent6><a:srgbClr val=\"2B6CB0\"/></a:accent6>\n\
-      <a:hlink><a:srgbClr val=\"{accent}\"/></a:hlink><a:folHlink><a:srgbClr val=\"6B5CA5\"/></a:folHlink>\n\
+      <a:dk1><a:srgbClr val=\"{ink}\"/></a:dk1><a:lt1><a:srgbClr val=\"{paper}\"/></a:lt1>\n\
+      <a:dk2><a:srgbClr val=\"{muted}\"/></a:dk2><a:lt2><a:srgbClr val=\"{surf}\"/></a:lt2>\n\
+      <a:accent1><a:srgbClr val=\"{accent}\"/></a:accent1><a:accent2><a:srgbClr val=\"00866B\"/></a:accent2>\n\
+      <a:accent3><a:srgbClr val=\"5A27C8\"/></a:accent3><a:accent4><a:srgbClr val=\"C25700\"/></a:accent4>\n\
+      <a:accent5><a:srgbClr val=\"B91C34\"/></a:accent5><a:accent6><a:srgbClr val=\"006A76\"/></a:accent6>\n\
+      <a:hlink><a:srgbClr val=\"{accent}\"/></a:hlink><a:folHlink><a:srgbClr val=\"5A27C8\"/></a:folHlink>\n\
     </a:clrScheme>\n\
     <a:fontScheme name=\"Frisket\">\n\
       <a:majorFont><a:latin typeface=\"{head_font}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont>\n\

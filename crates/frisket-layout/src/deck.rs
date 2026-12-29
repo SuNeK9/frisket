@@ -200,14 +200,20 @@ fn layout_single_slide(
         template,
         SlideTemplate::Title | SlideTemplate::Section | SlideTemplate::Statement
     ) {
-        pt_to_sub(28)
+        kit.scale.h1_size_sub.saturating_mul(7) / 6
     } else {
         kit.scale.h1_size_sub
     };
     let title_lines = if raw_title.is_empty() {
         Vec::new()
     } else {
-        break_balanced(&raw_title, content_w, title_sz, FaceKind::Bold, measurer)
+        break_balanced(
+            &raw_title,
+            content_w,
+            title_sz,
+            FaceKind::HeadingBold,
+            measurer,
+        )
     };
 
     let mut elements = Vec::new();

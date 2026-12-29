@@ -65,11 +65,14 @@ pub(crate) fn measure_block(
             let num_w = if number.is_empty() {
                 0
             } else {
-                measurer.width_sub(&number, FaceKind::Regular, sz) + pt_to_sub(10)
+                measurer.width_sub(&number, FaceKind::HeadingRegular, sz) + pt_to_sub(10)
             };
             let avail = measure.saturating_sub(num_w).max(pt_to_sub(120));
-            let wrapped = break_balanced(&raw, avail, sz, FaceKind::Bold, measurer);
-            let h = line_h.saturating_mul(wrapped.len().max(1) as i32);
+            let wrapped = break_balanced(&raw, avail, sz, FaceKind::HeadingBold, measurer);
+            let rule_extra = if *level == 1 { pt_to_sub(6) } else { 0 };
+            let h = line_h
+                .saturating_mul(wrapped.len().max(1) as i32)
+                .saturating_add(rule_extra);
             MeasuredBlock {
                 space_before: sb,
                 space_after: sa,
@@ -239,9 +242,11 @@ fn measure_code(
             });
         }
     }
+    let lang_head = if lang.is_some() { pt_to_sub(4) } else { 0 };
     let height = (code_lines.len().max(1) as i32)
         .saturating_mul(pt_to_sub(13))
-        .saturating_add(pad_y * 2);
+        .saturating_add(pad_y * 2)
+        .saturating_add(lang_head);
     MeasuredBlock {
         space_before: pt_to_sub(4),
         space_after: pt_to_sub(10),
@@ -278,8 +283,8 @@ fn measure_callout(
     };
     let inner_measure = measure.saturating_sub(pt_to_sub(28));
     let mut paragraphs = Vec::new();
-    let mut body_h = pt_to_sub(16);
-    for child in children {
+    let mut body_h = 0i32;
+    for (p_idx, child) in children.iter().enumerate() {
         if let BlockKind::Paragraph { inlines } = &child.kind {
             let runs = inlines_to_runs(inlines, refs);
             let (lines, _) = break_paragraph(
@@ -289,17 +294,21 @@ fn measure_callout(
                 kit,
                 measurer,
             );
+            if p_idx > 0 {
+                body_h = body_h.saturating_add(pt_to_sub(4));
+            }
             body_h = body_h
-                .saturating_add((lines.len().max(1) as i32) * (pt_to_sub(13) + SUB_PER_PT / 2))
-                .saturating_add(pt_to_sub(4));
+                .saturating_add((lines.len().max(1) as i32) * (pt_to_sub(13) + SUB_PER_PT / 2));
             paragraphs.push(lines);
         }
     }
+    // Symmetric 10pt top + 14pt title + 3pt gap + body_h + 10pt bottom (accounting for last baseline).
+    let total_h = pt_to_sub(30).saturating_add(body_h);
     MeasuredBlock {
         space_before: pt_to_sub(6),
         space_after: pt_to_sub(12),
         keep_with_next: false,
-        height: body_h.saturating_add(pt_to_sub(18)),
+        height: total_h,
         kind: PlacedKind::Callout {
             role,
             title,
@@ -341,7 +350,7 @@ fn measure_figure(
     let img_x0 = bounds
         .x0
         .saturating_add((measure.saturating_sub(img_w)) / 2);
-    let caption_h = if caption.is_empty() { 0 } else { pt_to_sub(18) };
+    let caption_h = if caption.is_empty() { 0 } else { pt_to_sub(20) };
     let img_rect = BoxRect {
         x0: img_x0,
         y0: 0,

@@ -65,14 +65,27 @@ pub fn resolve_deck_kit(
         },
     };
 
-    // Slide back-of-room typography floors (body >= 13.5 pt, card >= 12 pt, caption >= 10.5 pt).
-    kit.scale.body_size_sub = 14 * SUB_PER_PT;
-    kit.scale.body_leading_sub = 20 * SUB_PER_PT;
-    kit.scale.mono_size_sub = 12 * SUB_PER_PT;
-    kit.scale.caption_size_sub = 10 * SUB_PER_PT + SUB_PER_PT / 2;
-    kit.scale.h1_size_sub = pt_to_sub(24);
-    kit.scale.h2_size_sub = pt_to_sub(18);
-    kit.scale.h3_size_sub = pt_to_sub(14);
+    // Slide back-of-room typography floors (scaled 1.25x for 960x540 Widescreen vs 720x405 GSlides).
+    match slide_size {
+        SlideSize::GSlides => {
+            kit.scale.body_size_sub = 14 * SUB_PER_PT;
+            kit.scale.body_leading_sub = 20 * SUB_PER_PT;
+            kit.scale.mono_size_sub = 12 * SUB_PER_PT;
+            kit.scale.caption_size_sub = 10 * SUB_PER_PT + SUB_PER_PT / 2;
+            kit.scale.h1_size_sub = pt_to_sub(24);
+            kit.scale.h2_size_sub = pt_to_sub(18);
+            kit.scale.h3_size_sub = pt_to_sub(14);
+        }
+        SlideSize::Widescreen => {
+            kit.scale.body_size_sub = 17 * SUB_PER_PT + SUB_PER_PT / 2;
+            kit.scale.body_leading_sub = 25 * SUB_PER_PT;
+            kit.scale.mono_size_sub = 15 * SUB_PER_PT;
+            kit.scale.caption_size_sub = 13 * SUB_PER_PT;
+            kit.scale.h1_size_sub = pt_to_sub(30);
+            kit.scale.h2_size_sub = 22 * SUB_PER_PT + SUB_PER_PT / 2;
+            kit.scale.h3_size_sub = 17 * SUB_PER_PT + SUB_PER_PT / 2;
+        }
+    }
 
     if theme == DeckTheme::Dark {
         apply_dark_palette(&mut kit);
@@ -99,18 +112,18 @@ fn apply_dark_palette(kit: &mut KitSpec) {
             paper_hex: format!("#{:02x}{:02x}{:02x}", p.r, p.g, p.b),
             accent_hex: "#6ea8fe".to_owned(),
             ink_hex: format!("#{:02x}{:02x}{:02x}", i.r, i.g, i.b),
-            muted_hex: "#9aa6be".to_owned(),
-            surface_hex: "#1b2230".to_owned(),
-            rule_hex: "#2f3a4f".to_owned(),
+            muted_hex: "#98a4bc".to_owned(),
+            surface_hex: "#182030".to_owned(),
+            rule_hex: "#2b364b".to_owned(),
         };
     } else {
         kit.palette = KitPalette {
             paper_hex: "#111621".to_owned(),
             accent_hex: "#6ea8fe".to_owned(),
             ink_hex: "#edf2fa".to_owned(),
-            muted_hex: "#9aa6be".to_owned(),
-            surface_hex: "#1b2230".to_owned(),
-            rule_hex: "#2f3a4f".to_owned(),
+            muted_hex: "#98a4bc".to_owned(),
+            surface_hex: "#182030".to_owned(),
+            rule_hex: "#2b364b".to_owned(),
         };
     }
 
@@ -130,10 +143,16 @@ fn apply_dark_palette(kit: &mut KitSpec) {
         ),
         ("red", "#f87171", "#ef4444", "#32191d", "#752b34", "#fee2e2"),
         (
+            "green", "#4ade80", "#22c55e", "#14291c", "#265938", "#dcfce7",
+        ),
+        (
+            "pink", "#f472b6", "#ec4899", "#2e1726", "#6b2851", "#fce7f3",
+        ),
+        (
             "cyan", "#38bdf8", "#0ea5e9", "#132734", "#215370", "#e0f2fe",
         ),
         (
-            "slate", "#94a3b8", "#64748b", "#1b2230", "#334155", "#e2e8f0",
+            "slate", "#94a3b8", "#64748b", "#182030", "#334155", "#e2e8f0",
         ),
     ];
     for (name, base, solid, wash, border, text) in specs {

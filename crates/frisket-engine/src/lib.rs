@@ -12,6 +12,7 @@ use frisket_export_gdocs::encode_patch_bundle;
 use frisket_export_html::{render_html_with_assets, render_html_workbench_with_assets};
 use frisket_export_pdf::{PdfFonts, plan_pdf_pages, render_pdf_with_drawings};
 use frisket_kit::{
+    DM_SANS_BOLD_TTF, DM_SANS_REGULAR_TTF, INTER_BOLD_TTF, SOURCE_SERIF_BOLD_TTF,
     SOURCE_SERIF_ITALIC_TTF, SOURCE_SERIF_REGULAR_TTF, check_role_name, inter_italic_ttf,
     inter_regular_ttf, jetbrains_mono_ttf, resolve_kit,
 };
@@ -46,7 +47,7 @@ and spacing. Unknown keys, raw HTML (`<div>`, `<!--`), tabs, and `####` headings
 +++
 title = \"Order Pipeline v2\"
 subtitle = \"Cut p99 settlement latency below 400 ms\"
-kit = \"frisket\"          # built-in: \"frisket\" (Inter) | \"editorial\" (Source Serif 4)
+kit = \"frisket\"          # built-in: \"frisket\" (Inter) | \"editorial\" (Source Serif 4 + Inter) | \"executive\" (DM Sans + Inter)
 page = \"letter\"          # \"letter\" (468pt = 624 Tympan units) | \"a4\" | \"wide\"
 kind = \"rfc\"
 
@@ -94,34 +95,38 @@ and exports both native 16:9 vector PDFs and editable `.pptx` decks for Google S
 ";
 
 pub(crate) fn layout_fonts_for(kit: &KitSpec) -> FontBundle<'static> {
-    if kit.fonts.body == "Source Serif 4" {
-        FontBundle {
-            regular: SOURCE_SERIF_REGULAR_TTF,
-            italic: SOURCE_SERIF_ITALIC_TTF,
-            mono: jetbrains_mono_ttf(),
-        }
-    } else {
-        FontBundle {
-            regular: inter_regular_ttf(),
-            italic: inter_italic_ttf(),
-            mono: jetbrains_mono_ttf(),
-        }
+    let (body_regular, body_bold, body_italic) = match kit.fonts.body.as_str() {
+        "Source Serif 4" => (
+            SOURCE_SERIF_REGULAR_TTF,
+            SOURCE_SERIF_BOLD_TTF,
+            SOURCE_SERIF_ITALIC_TTF,
+        ),
+        _ => (inter_regular_ttf(), INTER_BOLD_TTF, inter_italic_ttf()),
+    };
+    let (heading_regular, heading_bold) = match kit.fonts.heading.as_str() {
+        "DM Sans" => (DM_SANS_REGULAR_TTF, DM_SANS_BOLD_TTF),
+        "Source Serif 4" => (SOURCE_SERIF_REGULAR_TTF, SOURCE_SERIF_BOLD_TTF),
+        _ => (inter_regular_ttf(), INTER_BOLD_TTF),
+    };
+    FontBundle {
+        body_regular,
+        body_bold,
+        body_italic,
+        heading_regular,
+        heading_bold,
+        mono: jetbrains_mono_ttf(),
     }
 }
 
 pub(crate) fn pdf_fonts_for(kit: &KitSpec) -> PdfFonts<'static> {
-    if kit.fonts.body == "Source Serif 4" {
-        PdfFonts {
-            regular: SOURCE_SERIF_REGULAR_TTF,
-            italic: SOURCE_SERIF_ITALIC_TTF,
-            mono: jetbrains_mono_ttf(),
-        }
-    } else {
-        PdfFonts {
-            regular: inter_regular_ttf(),
-            italic: inter_italic_ttf(),
-            mono: jetbrains_mono_ttf(),
-        }
+    let b = layout_fonts_for(kit);
+    PdfFonts {
+        body_regular: b.body_regular,
+        body_bold: b.body_bold,
+        body_italic: b.body_italic,
+        heading_regular: b.heading_regular,
+        heading_bold: b.heading_bold,
+        mono: b.mono,
     }
 }
 

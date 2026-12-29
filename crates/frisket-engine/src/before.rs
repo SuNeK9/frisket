@@ -147,10 +147,11 @@ fn block_label(block: &PlacedBlock) -> String {
 fn block_fingerprint(block: &PlacedBlock) -> String {
     match &block.kind {
         PlacedKind::TitleBanner {
+            eyebrow,
             title,
             subtitle,
             meta,
-        } => format!("B:{title}|{subtitle:?}|{meta:?}"),
+        } => format!("B:{eyebrow:?}|{title}|{subtitle:?}|{meta:?}"),
         PlacedKind::Heading {
             level,
             number,

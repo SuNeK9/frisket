@@ -3,9 +3,12 @@
 #![forbid(unsafe_code)]
 
 mod draw;
+mod draw_banner;
 mod draw_blocks;
 mod draw_deck;
+mod draw_deck_elements;
 mod draw_tympan;
+mod font_collect;
 mod fonts;
 mod images;
 
@@ -19,7 +22,7 @@ pub use draw_tympan::TympanVector;
 pub use fonts::PdfFonts;
 
 use draw::{draw_block, draw_running_chrome, hex_rgb, sub_to_pt};
-use fonts::{FontEncoder, PdfFontSlot, write_embedded_font};
+use fonts::{FontEncoder, FontRefTuple, PdfFontSlot, write_embedded_font};
 use images::{DecodedImage, decode_png_rgb, zlib_compress};
 
 /// Summary of PDF pages prepared for vector emission.
@@ -60,20 +63,10 @@ pub fn render_pdf_with_drawings(
     let page_tree_id = alloc();
     let outline_id = alloc();
 
-    let font_ids = [
-        (
-            PdfFontSlot::Regular,
-            (alloc(), alloc(), alloc(), alloc(), alloc()),
-        ),
-        (
-            PdfFontSlot::Italic,
-            (alloc(), alloc(), alloc(), alloc(), alloc()),
-        ),
-        (
-            PdfFontSlot::Mono,
-            (alloc(), alloc(), alloc(), alloc(), alloc()),
-        ),
-    ];
+    let font_ids: Vec<(PdfFontSlot, FontRefTuple)> = PdfFontSlot::ALL
+        .iter()
+        .map(|&slot| (slot, (alloc(), alloc(), alloc(), alloc(), alloc())))
+        .collect();
 
     let mut image_refs: BTreeMap<String, (String, Ref)> = BTreeMap::new();
     for (idx, src) in decoded_images.keys().enumerate() {

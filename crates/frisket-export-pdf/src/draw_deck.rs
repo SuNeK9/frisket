@@ -3,13 +3,13 @@
 use std::collections::BTreeMap;
 
 use frisket_model::deck::{PlacedDeck, PlacedSlide, SlideElementKind, SlideTemplate};
-use frisket_model::layout::{AssetMap, PlacedDoc};
+use frisket_model::layout::AssetMap;
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect as PdfRect, Ref, TextStr};
 
-use crate::draw::{draw_placed_line, draw_text, hex_rgb, sub_to_pt};
-use crate::draw_blocks::draw_table;
-use crate::draw_tympan::{TympanVector, draw_tympan_vector};
-use crate::fonts::{FontEncoder, PdfFontSlot, PdfFonts, write_embedded_font};
+use crate::draw::{draw_text, hex_rgb, sub_to_pt};
+use crate::draw_deck_elements::draw_slide_element;
+use crate::draw_tympan::TympanVector;
+use crate::fonts::{FontEncoder, FontRefTuple, PdfFontSlot, PdfFonts, write_embedded_font};
 use crate::images::{DecodedImage, decode_png_rgb, zlib_compress};
 
 /// Render a kernel-validated 16:9 [`PlacedDeck`] into deterministic native vector PDF 1.7 bytes.
@@ -23,14 +23,7 @@ pub fn render_deck_pdf(
     let kit = &deck.kit;
     let page_w = sub_to_pt(kit.page.width_sub);
     let page_h = sub_to_pt(kit.page.height_sub);
-    let dummy_doc = PlacedDoc {
-        title: deck.title.clone(),
-        subtitle: deck.subtitle.clone(),
-        kit: kit.clone(),
-        page_count: deck.slides.len().max(1) as u32,
-        blocks: Vec::new(),
-    };
-    let encoder = FontEncoder::build(&dummy_doc, fonts);
+    let encoder = FontEncoder::build_for_deck(deck, fonts);
     let decoded_images = decode_deck_images(deck, assets, drawings);
 
     let mut pdf = Pdf::new();
@@ -44,20 +37,10 @@ pub fn render_deck_pdf(
     let catalog_id = alloc();
     let page_tree_id = alloc();
     let outline_id = alloc();
-    let font_ids = [
-        (
-            PdfFontSlot::Regular,
-            (alloc(), alloc(), alloc(), alloc(), alloc()),
-        ),
-        (
-            PdfFontSlot::Italic,
-            (alloc(), alloc(), alloc(), alloc(), alloc()),
-        ),
-        (
-            PdfFontSlot::Mono,
-            (alloc(), alloc(), alloc(), alloc(), alloc()),
-        ),
-    ];
+    let font_ids: Vec<(PdfFontSlot, FontRefTuple)> = PdfFontSlot::ALL
+        .iter()
+        .map(|&slot| (slot, (alloc(), alloc(), alloc(), alloc(), alloc())))
+        .collect();
 
     let mut image_refs: BTreeMap<String, (String, Ref)> = BTreeMap::new();
     for (idx, src) in decoded_images.keys().enumerate() {
@@ -206,253 +189,59 @@ fn build_slide_stream(
     let kit = &deck.kit;
     let mut content = Content::new();
     let paper = hex_rgb(&kit.palette.paper_hex);
-    let accent = hex_rgb(&kit.palette.accent_hex);
     let ink = hex_rgb(&kit.palette.ink_hex);
     let muted = hex_rgb(&kit.palette.muted_hex);
+    let rule = hex_rgb(&kit.palette.rule_hex);
 
     content.set_fill_rgb(paper.0, paper.1, paper.2);
     content.rect(0.0, 0.0, page_w, page_h).fill_nonzero();
-    content.set_fill_rgb(accent.0, accent.1, accent.2);
-    content.rect(0.0, page_h - 3.0, page_w, 3.0).fill_nonzero();
 
     let mx = sub_to_pt(kit.page.margin_x_sub);
     let my = sub_to_pt(kit.page.margin_y_sub);
-    if !matches!(
-        slide.template,
-        SlideTemplate::Title | SlideTemplate::Section | SlideTemplate::Statement
-    ) {
+    if !slide.title_lines.is_empty()
+        && !matches!(
+            slide.template,
+            SlideTemplate::Title | SlideTemplate::Section | SlideTemplate::Statement
+        )
+    {
         let sz = sub_to_pt(kit.scale.h1_size_sub);
+        let lead = sz * 1.18;
+        let mut last_y = page_h - my - sz;
         for (li, line) in slide.title_lines.iter().enumerate() {
+            last_y = page_h - my - sz - (li as f32) * lead;
             draw_text(
                 &mut content,
-                PdfFontSlot::Regular,
+                PdfFontSlot::HeadingBold,
                 sz,
                 mx,
-                page_h - my - sz - (li as f32) * 28.0,
+                last_y,
                 ink,
-                &enc.encode(PdfFontSlot::Regular, line),
+                &enc.encode(PdfFontSlot::HeadingBold, line),
             );
         }
+        content.set_stroke_rgb(rule.0, rule.1, rule.2);
+        content.set_line_width(0.5);
+        content
+            .move_to(mx, last_y - 7.5)
+            .line_to(page_w - mx, last_y - 7.5)
+            .stroke();
     }
 
     for el in &slide.elements {
         draw_slide_element(&mut content, el, page_h, kit, enc, image_refs, drawings);
     }
 
+    let cap_sz = sub_to_pt(kit.scale.caption_size_sub);
     let footer = format!("{} / {}", slide.index, deck.slides.len());
+    let fw = enc.measure_width_pt(PdfFontSlot::HeadingRegular, cap_sz, &footer);
     draw_text(
         &mut content,
-        PdfFontSlot::Regular,
-        10.5,
-        page_w - mx - 36.0,
+        PdfFontSlot::HeadingRegular,
+        cap_sz,
+        (page_w - mx - fw).max(mx),
         14.0,
         muted,
-        &enc.encode(PdfFontSlot::Regular, &footer),
+        &enc.encode(PdfFontSlot::HeadingRegular, &footer),
     );
     content.finish().to_vec()
-}
-
-#[allow(clippy::too_many_arguments)]
-fn draw_slide_element(
-    content: &mut Content,
-    el: &frisket_model::deck::PlacedSlideElement,
-    page_h: f32,
-    kit: &frisket_model::layout::KitSpec,
-    enc: &FontEncoder<'_>,
-    image_refs: &BTreeMap<String, (String, Ref)>,
-    drawings: &BTreeMap<String, TympanVector>,
-) {
-    let x0 = sub_to_pt(el.rect.x0);
-    let x1 = sub_to_pt(el.rect.x1);
-    let top_y = page_h - sub_to_pt(el.rect.y0);
-    let bot_y = page_h - sub_to_pt(el.rect.y1);
-    let w = (x1 - x0).max(0.0);
-    let h = (top_y - bot_y).max(0.0);
-    let ink = hex_rgb(&kit.palette.ink_hex);
-    let muted = hex_rgb(&kit.palette.muted_hex);
-    let accent = hex_rgb(&kit.palette.accent_hex);
-
-    match &el.kind {
-        SlideElementKind::HeroTitle {
-            title_lines,
-            subtitle,
-            kicker,
-        } => {
-            let mut y = top_y - 16.0;
-            if let Some(k) = kicker {
-                draw_text(
-                    content,
-                    PdfFontSlot::Regular,
-                    11.0,
-                    x0,
-                    y,
-                    accent,
-                    &enc.encode(PdfFontSlot::Regular, &k.to_uppercase()),
-                );
-                y -= 24.0;
-            }
-            for line in title_lines {
-                draw_text(
-                    content,
-                    PdfFontSlot::Regular,
-                    28.0,
-                    x0,
-                    y - 12.0,
-                    ink,
-                    &enc.encode(PdfFontSlot::Regular, line),
-                );
-                y -= 34.0;
-            }
-            if let Some(sub) = subtitle {
-                draw_text(
-                    content,
-                    PdfFontSlot::Regular,
-                    14.5,
-                    x0,
-                    y - 12.0,
-                    muted,
-                    &enc.encode(PdfFontSlot::Regular, sub),
-                );
-            }
-        }
-        SlideElementKind::TextSlot {
-            body_size_sub,
-            paragraphs,
-            bullets,
-            ..
-        } => {
-            let sz = sub_to_pt(*body_size_sub);
-            let lead = sz * 1.4;
-            let mut y = top_y - sz;
-            for p in paragraphs {
-                for line in p {
-                    draw_placed_line(content, x0, y, sz, kit, line, enc);
-                    y -= lead;
-                }
-                y -= 6.0;
-            }
-            for b in bullets {
-                draw_text(
-                    content,
-                    PdfFontSlot::Regular,
-                    sz,
-                    x0,
-                    y,
-                    accent,
-                    &enc.encode(PdfFontSlot::Regular, "•"),
-                );
-                for line in b {
-                    draw_placed_line(content, x0 + 14.0, y, sz, kit, line, enc);
-                    y -= lead;
-                }
-                y -= 4.0;
-            }
-        }
-        SlideElementKind::Card {
-            role,
-            title_lines,
-            body_size_sub,
-            paragraphs,
-            bullets,
-        } => {
-            let (wash, solid, txt) = kit
-                .role(role)
-                .map(|r| {
-                    (
-                        hex_rgb(&r.wash_hex),
-                        hex_rgb(&r.solid_hex),
-                        hex_rgb(&r.text_hex),
-                    )
-                })
-                .unwrap_or((hex_rgb(&kit.palette.surface_hex), accent, ink));
-            let rule = hex_rgb(&kit.palette.rule_hex);
-            content.set_fill_rgb(wash.0, wash.1, wash.2);
-            content.rect(x0, bot_y, w, h).fill_nonzero();
-            content.set_fill_rgb(solid.0, solid.1, solid.2);
-            content.rect(x0, top_y - 3.5, w, 3.5).fill_nonzero();
-            content.set_stroke_rgb(rule.0, rule.1, rule.2);
-            content.set_line_width(0.6);
-            content.rect(x0, bot_y, w, h).stroke();
-
-            let mut y = top_y - 20.0;
-            for tl in title_lines {
-                draw_text(
-                    content,
-                    PdfFontSlot::Regular,
-                    14.0,
-                    x0 + 12.0,
-                    y,
-                    txt,
-                    &enc.encode(PdfFontSlot::Regular, tl),
-                );
-                y -= 18.0;
-            }
-            let sz = sub_to_pt(*body_size_sub);
-            let lead = sz * 1.38;
-            y -= 4.0;
-            for p in paragraphs {
-                for line in p {
-                    draw_placed_line(content, x0 + 12.0, y, sz, kit, line, enc);
-                    y -= lead;
-                }
-                y -= 4.0;
-            }
-            for b in bullets {
-                draw_text(
-                    content,
-                    PdfFontSlot::Regular,
-                    sz,
-                    x0 + 12.0,
-                    y,
-                    solid,
-                    &enc.encode(PdfFontSlot::Regular, "•"),
-                );
-                for line in b {
-                    draw_placed_line(content, x0 + 24.0, y, sz, kit, line, enc);
-                    y -= lead;
-                }
-                y -= 3.0;
-            }
-        }
-        SlideElementKind::Table {
-            col_widths_sub,
-            pad_x_sub,
-            pad_y_sub,
-            rows,
-        } => {
-            draw_table(
-                content,
-                x0,
-                x1,
-                top_y,
-                col_widths_sub,
-                *pad_x_sub,
-                *pad_y_sub,
-                rows,
-                kit,
-                enc,
-            );
-        }
-        SlideElementKind::Figure { src, caption, .. } => {
-            if let Some(vec_fig) = drawings.get(src) {
-                draw_tympan_vector(content, vec_fig, x0, bot_y + 14.0, w, (h - 14.0).max(1.0));
-            } else if let Some((im_name, _)) = image_refs.get(src) {
-                content.save_state();
-                content.transform([w, 0.0, 0.0, (h - 14.0).max(1.0), x0, bot_y + 14.0]);
-                content.x_object(Name(im_name.as_bytes()));
-                content.restore_state();
-            }
-            if !caption.is_empty() {
-                draw_text(
-                    content,
-                    PdfFontSlot::Regular,
-                    10.5,
-                    x0,
-                    bot_y + 2.0,
-                    muted,
-                    &enc.encode(PdfFontSlot::Regular, caption),
-                );
-            }
-        }
-    }
 }

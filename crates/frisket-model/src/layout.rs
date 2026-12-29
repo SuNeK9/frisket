@@ -165,6 +165,7 @@ pub struct AssetMap {
 #[serde(rename_all = "kebab-case")]
 pub enum PlacedKind {
     TitleBanner {
+        eyebrow: Option<String>,
         title: String,
         subtitle: Option<String>,
         meta: BTreeMap<String, String>,

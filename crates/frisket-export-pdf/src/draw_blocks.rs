@@ -1,4 +1,4 @@
-//! PDF drawing helpers for rich compound blocks (callouts, tables, figures, lists).
+//! PDF drawing helpers for callouts, tables, figures, and lists.
 
 use std::collections::BTreeMap;
 
@@ -7,129 +7,9 @@ use frisket_model::layout::{FigureFrame, KitSpec, PlacedLine, PlacedRow};
 use frisket_model::span::BoxRect;
 use pdf_writer::{Content, Name, Ref};
 
-use crate::draw::{draw_placed_line, draw_text, hex_rgb, sub_to_pt};
-use crate::draw_tympan::{TympanVector, draw_tympan_vector};
+use crate::draw::{draw_placed_line, draw_placed_line_styled, draw_text, hex_rgb, sub_to_pt};
+use crate::draw_tympan::{TympanVector, draw_tympan_vector, emit_rounded_rect_path};
 use crate::fonts::{FontEncoder, PdfFontSlot};
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn draw_banner(
-    content: &mut Content,
-    x0: f32,
-    x1: f32,
-    top_y: f32,
-    title: &str,
-    subtitle: Option<&str>,
-    meta: &BTreeMap<String, String>,
-    kit: &KitSpec,
-    enc: &FontEncoder<'_>,
-) {
-    let ink = hex_rgb(&kit.palette.ink_hex);
-    let muted = hex_rgb(&kit.palette.muted_hex);
-    let rule = hex_rgb(&kit.palette.rule_hex);
-    let mut y = top_y - 22.0;
-    draw_text(
-        content,
-        PdfFontSlot::Regular,
-        21.0,
-        x0,
-        y,
-        ink,
-        &enc.encode(PdfFontSlot::Regular, title),
-    );
-    if let Some(sub) = subtitle {
-        y -= 18.0;
-        draw_text(
-            content,
-            PdfFontSlot::Regular,
-            11.5,
-            x0,
-            y,
-            muted,
-            &enc.encode(PdfFontSlot::Regular, sub),
-        );
-    }
-    if meta.is_empty() {
-        return;
-    }
-    y -= 12.0;
-    content.set_stroke_rgb(rule.0, rule.1, rule.2);
-    content.set_line_width(0.75);
-    content.move_to(x0, y).line_to(x1, y).stroke();
-    y -= 14.0;
-    let col_w = (x1 - x0) / 2.0;
-    for (idx, (k, v)) in meta.iter().enumerate() {
-        let cx = x0 + (idx % 2) as f32 * col_w;
-        let row_y = y - (idx / 2) as f32 * 15.0;
-        let label = format!("{}: ", k.to_uppercase());
-        draw_text(
-            content,
-            PdfFontSlot::Regular,
-            8.0,
-            cx,
-            row_y,
-            muted,
-            &enc.encode(PdfFontSlot::Regular, &label),
-        );
-        draw_text(
-            content,
-            PdfFontSlot::Regular,
-            9.0,
-            cx + 62.0,
-            row_y,
-            ink,
-            &enc.encode(PdfFontSlot::Regular, v),
-        );
-    }
-    let bot_rule = y - (meta.len().div_ceil(2) as f32) * 15.0 + 6.0;
-    content.set_stroke_rgb(rule.0, rule.1, rule.2);
-    content.set_line_width(0.75);
-    content.move_to(x0, bot_rule).line_to(x1, bot_rule).stroke();
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn draw_heading(
-    content: &mut Content,
-    x0: f32,
-    top_y: f32,
-    level: u8,
-    number: &str,
-    text: &str,
-    kit: &KitSpec,
-    enc: &FontEncoder<'_>,
-) {
-    let (sz, line_h) = match level {
-        1 => (sub_to_pt(kit.scale.h1_size_sub), 21.0),
-        2 => (sub_to_pt(kit.scale.h2_size_sub), 18.0),
-        _ => (sub_to_pt(kit.scale.h3_size_sub), 15.0),
-    };
-    let y = top_y - sz;
-    let num_w = if number.is_empty() {
-        0.0
-    } else {
-        draw_text(
-            content,
-            PdfFontSlot::Regular,
-            sz,
-            x0,
-            y,
-            hex_rgb(&kit.palette.muted_hex),
-            &enc.encode(PdfFontSlot::Regular, number),
-        );
-        (number.len() as f32) * sz * 0.62 + 8.0
-    };
-    let ink = hex_rgb(&kit.palette.ink_hex);
-    for (idx, line) in text.lines().enumerate() {
-        draw_text(
-            content,
-            PdfFontSlot::Regular,
-            sz,
-            x0 + num_w,
-            y - (idx as f32) * line_h,
-            ink,
-            &enc.encode(PdfFontSlot::Regular, line),
-        );
-    }
-}
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_callout(
@@ -165,31 +45,35 @@ pub(crate) fn draw_callout(
             hex_rgb(&kit.palette.accent_hex),
             hex_rgb(&kit.palette.ink_hex),
         ));
+    let w = (x1 - x0).max(0.0);
+    let h = (top_y - bot_y).max(0.0);
 
     content.set_fill_rgb(wash.0, wash.1, wash.2);
-    content
-        .rect(x0, bot_y, x1 - x0, top_y - bot_y)
-        .fill_nonzero();
+    emit_rounded_rect_path(content, x0, bot_y, w, h, 4.0);
+    content.fill_nonzero();
     content.set_fill_rgb(accent.0, accent.1, accent.2);
-    content.rect(x0, bot_y, 3.0, top_y - bot_y).fill_nonzero();
+    emit_rounded_rect_path(content, x0, bot_y, 3.5, h, 1.5);
+    content.fill_nonzero();
 
-    let mut y = top_y - 16.0;
+    let mut y = top_y - 18.0;
     draw_text(
         content,
-        PdfFontSlot::Regular,
+        PdfFontSlot::HeadingBold,
         9.5,
         x0 + 14.0,
         y,
         title_col,
-        &enc.encode(PdfFontSlot::Regular, title),
+        &enc.encode(PdfFontSlot::HeadingBold, title),
     );
-    y -= 15.0;
-    for para in paragraphs {
+    y -= 15.5;
+    for (p_idx, para) in paragraphs.iter().enumerate() {
+        if p_idx > 0 {
+            y -= 4.0;
+        }
         for line in para {
             draw_placed_line(content, x0 + 14.0, y, 9.5, kit, line, enc);
             y -= 13.5;
         }
-        y -= 3.0;
     }
 }
 
@@ -209,9 +93,12 @@ pub(crate) fn draw_table(
     let pad_x = sub_to_pt(pad_x_sub);
     let pad_y = sub_to_pt(pad_y_sub);
     let surf = hex_rgb(&kit.palette.surface_hex);
+    let zebra = hex_rgb("#FAFBFD");
     let muted = hex_rgb(&kit.palette.muted_hex);
     let rule = hex_rgb(&kit.palette.rule_hex);
+    let data_rows = rows.iter().filter(|r| !r.is_header).count();
     let mut row_top = top_y;
+    let mut body_idx = 0usize;
 
     for row in rows {
         let rh = sub_to_pt(row.height_sub);
@@ -222,6 +109,11 @@ pub(crate) fn draw_table(
             content.set_stroke_rgb(muted.0, muted.1, muted.2);
             content.set_line_width(0.9);
         } else {
+            if data_rows >= 4 && body_idx % 2 == 1 {
+                content.set_fill_rgb(zebra.0, zebra.1, zebra.2);
+                content.rect(x0, row_bot, x1 - x0, rh).fill_nonzero();
+            }
+            body_idx += 1;
             content.set_stroke_rgb(rule.0, rule.1, rule.2);
             content.set_line_width(0.5);
         }
@@ -238,7 +130,7 @@ pub(crate) fn draw_table(
                     TableAlign::Center => cx + ((cw - lw) / 2.0).max(pad_x),
                     TableAlign::Left => cx + pad_x,
                 };
-                draw_placed_line(content, lx, ly, 9.5, kit, line, enc);
+                draw_placed_line_styled(content, lx, ly, 9.5, true, kit, line, enc);
             }
             cx += cw;
         }
@@ -279,7 +171,8 @@ pub(crate) fn draw_figure(
         content.restore_state();
     } else {
         content.set_fill_rgb(surf.0, surf.1, surf.2);
-        content.rect(fx0, fbot, fw, fh).fill_nonzero();
+        emit_rounded_rect_path(content, fx0, fbot, fw, fh, 4.0);
+        content.fill_nonzero();
         let label = format!("[Figure: {src}]");
         draw_text(
             content,
@@ -298,15 +191,29 @@ pub(crate) fn draw_figure(
         content.rect(fx0, fbot, fw, fh).stroke();
     }
     if !caption.is_empty() {
-        let cap = format!("{number}: {caption}");
+        let prefix = format!("{number}: ");
+        let cap_sz = sub_to_pt(kit.scale.caption_size_sub);
+        let pw = enc.measure_width_pt(PdfFontSlot::HeadingBold, cap_sz, &prefix);
+        let cw = enc.measure_width_pt(PdfFontSlot::BodyItalic, cap_sz, caption);
+        let total_w = pw + cw;
+        let cx = (fx0 + (fw - total_w) * 0.5).max(fx0);
         draw_text(
             content,
-            PdfFontSlot::Regular,
-            9.0,
-            fx0,
-            fbot - 13.0,
+            PdfFontSlot::HeadingBold,
+            cap_sz,
+            cx,
+            fbot - 14.0,
             muted,
-            &enc.encode(PdfFontSlot::Regular, &cap),
+            &enc.encode(PdfFontSlot::HeadingBold, &prefix),
+        );
+        draw_text(
+            content,
+            PdfFontSlot::BodyItalic,
+            cap_sz,
+            cx + pw,
+            fbot - 14.0,
+            muted,
+            &enc.encode(PdfFontSlot::BodyItalic, caption),
         );
     }
 }
@@ -323,22 +230,28 @@ pub(crate) fn draw_list(
     let sz = sub_to_pt(kit.scale.body_size_sub);
     let lead = sub_to_pt(kit.scale.body_leading_sub);
     let muted = hex_rgb(&kit.palette.muted_hex);
+    let accent = hex_rgb(&kit.palette.accent_hex);
     let mut y = top_y - sz;
     for (idx, lines) in items.iter().enumerate() {
-        let marker = if ordered {
-            format!("{}.", idx + 1)
+        if ordered {
+            let marker = format!("{}.", idx + 1);
+            draw_text(
+                content,
+                PdfFontSlot::HeadingBold,
+                sz * 0.92,
+                x0 + 1.0,
+                y,
+                muted,
+                &enc.encode(PdfFontSlot::HeadingBold, &marker),
+            );
         } else {
-            "•".to_owned()
-        };
-        draw_text(
-            content,
-            PdfFontSlot::Regular,
-            sz,
-            x0 + 2.0,
-            y,
-            muted,
-            &enc.encode(PdfFontSlot::Regular, &marker),
-        );
+            let cx = x0 + 5.0;
+            let cy = y + sz * 0.34;
+            let r = 1.65_f32;
+            content.set_fill_rgb(accent.0, accent.1, accent.2);
+            emit_rounded_rect_path(content, cx - r, cy - r, r * 2.0, r * 2.0, r);
+            content.fill_nonzero();
+        }
         for line in lines {
             draw_placed_line(content, x0 + 16.0, y, sz, kit, line, enc);
             y -= lead;

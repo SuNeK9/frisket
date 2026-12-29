@@ -40,17 +40,32 @@ pub fn noto_sans_math_ttf() -> &'static [u8] {
     tympan_kit::builtin_file("fonts/NotoSansMath-subset.ttf").unwrap_or(&[])
 }
 
+/// Bundled Inter Bold (static `wght=700`) OFL font bytes.
+pub const INTER_BOLD_TTF: &[u8] = include_bytes!("../../../kits/frisket/fonts/Inter-Bold.ttf");
+
 /// Bundled Source Serif 4 Variable OFL font bytes (for `kit = "editorial"`).
 pub const SOURCE_SERIF_REGULAR_TTF: &[u8] =
     include_bytes!("../../../kits/frisket/fonts/SourceSerif4-Variable.ttf");
+
+/// Bundled Source Serif 4 Bold (static `wght=700`) OFL font bytes (for `kit = "editorial"`).
+pub const SOURCE_SERIF_BOLD_TTF: &[u8] =
+    include_bytes!("../../../kits/frisket/fonts/SourceSerif4-Bold.ttf");
 
 /// Bundled Source Serif 4 Italic Variable OFL font bytes (for `kit = "editorial"`).
 pub const SOURCE_SERIF_ITALIC_TTF: &[u8] =
     include_bytes!("../../../kits/frisket/fonts/SourceSerif4-Italic-Variable.ttf");
 
+/// Bundled DM Sans Regular (static `wght=400`) OFL font bytes (for `kit = "executive"`).
+pub const DM_SANS_REGULAR_TTF: &[u8] =
+    include_bytes!("../../../kits/frisket/fonts/DMSans-Regular.ttf");
+
+/// Bundled DM Sans Bold (static `wght=700`) OFL font bytes (for `kit = "executive"`).
+pub const DM_SANS_BOLD_TTF: &[u8] = include_bytes!("../../../kits/frisket/fonts/DMSans-Bold.ttf");
+
 /// Fonts verified to exist natively in Google Docs (`WeightedFontFamily`) and as OFL `.ttf`s.
 pub const GOOGLE_DOCS_NATIVE_FONTS: &[&str] = &[
     "Inter",
+    "DM Sans",
     "JetBrains Mono",
     "Source Serif 4",
     "IBM Plex Sans",
@@ -153,19 +168,38 @@ fn relative_luminance(hex: &str) -> f64 {
 fn default_scale() -> KitTypeScale {
     KitTypeScale {
         body_size_sub: 10 * SUB_PER_PT + SUB_PER_PT / 2, // 10.5 pt == Tympan Inter 14
-        body_leading_sub: 15 * SUB_PER_PT + SUB_PER_PT / 2, // 15.5 pt
-        mono_size_sub: 9 * SUB_PER_PT + SUB_PER_PT / 4,  // 9.25 pt (0.88x optical)
-        caption_size_sub: pt_to_sub(9),                  // 9.0 pt == Tympan Inter 12
-        h1_size_sub: pt_to_sub(15),
-        h2_size_sub: 12 * SUB_PER_PT + SUB_PER_PT / 2,
-        h3_size_sub: 10 * SUB_PER_PT + SUB_PER_PT / 2,
-        h1_before_sub: pt_to_sub(22),
+        body_leading_sub: 15 * SUB_PER_PT + (3 * SUB_PER_PT) / 4, // 15.75 pt (1.50x)
+        mono_size_sub: 9 * SUB_PER_PT,                   // 9.0 pt (0.86x optical)
+        caption_size_sub: 8 * SUB_PER_PT + (3 * SUB_PER_PT) / 4, // 8.75 pt
+        h1_size_sub: pt_to_sub(16),
+        h2_size_sub: pt_to_sub(13),
+        h3_size_sub: pt_to_sub(11),
+        h1_before_sub: pt_to_sub(24),
         h1_after_sub: pt_to_sub(8),
-        h2_before_sub: pt_to_sub(16),
+        h2_before_sub: pt_to_sub(18),
         h2_after_sub: pt_to_sub(6),
-        h3_before_sub: pt_to_sub(12),
+        h3_before_sub: pt_to_sub(13),
         h3_after_sub: pt_to_sub(4),
-        para_gap_sub: 7 * SUB_PER_PT + SUB_PER_PT / 2,
+        para_gap_sub: pt_to_sub(8),
+    }
+}
+
+fn editorial_scale() -> KitTypeScale {
+    KitTypeScale {
+        body_size_sub: pt_to_sub(11),
+        body_leading_sub: 16 * SUB_PER_PT + SUB_PER_PT / 2, // 16.5 pt (1.50x)
+        mono_size_sub: 9 * SUB_PER_PT + SUB_PER_PT / 4,     // 9.25 pt
+        caption_size_sub: pt_to_sub(9),
+        h1_size_sub: pt_to_sub(16),
+        h2_size_sub: pt_to_sub(13),
+        h3_size_sub: pt_to_sub(11),
+        h1_before_sub: pt_to_sub(24),
+        h1_after_sub: pt_to_sub(8),
+        h2_before_sub: pt_to_sub(18),
+        h2_after_sub: pt_to_sub(6),
+        h3_before_sub: pt_to_sub(13),
+        h3_after_sub: pt_to_sub(4),
+        para_gap_sub: pt_to_sub(8),
     }
 }
 
@@ -173,10 +207,10 @@ fn default_palette() -> KitPalette {
     KitPalette {
         paper_hex: "#FFFFFF".to_owned(),
         accent_hex: "#0B6EF3".to_owned(),
-        ink_hex: "#1D2030".to_owned(),
-        muted_hex: "#454D61".to_owned(),
-        surface_hex: "#F7F8FA".to_owned(),
-        rule_hex: "#D7DBE4".to_owned(),
+        ink_hex: "#1F2430".to_owned(),
+        muted_hex: "#5A657D".to_owned(),
+        surface_hex: "#F6F8FB".to_owned(),
+        rule_hex: "#E2E7F0".to_owned(),
     }
 }
 
@@ -245,11 +279,29 @@ pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
                 mono: "JetBrains Mono".to_owned(),
                 math: "Noto Sans Math".to_owned(),
             },
+            scale: editorial_scale(),
+            page: KitPageMetrics {
+                width_sub,
+                height_sub,
+                margin_x_sub: pt_to_sub(78),
+                margin_y_sub: pt_to_sub(72),
+            },
+            palette: default_palette(),
+            roles: tympan_light_roles(),
+        },
+        "executive" => KitSpec {
+            name: "executive".to_owned(),
+            fonts: KitFonts {
+                body: "Inter".to_owned(),
+                heading: "DM Sans".to_owned(),
+                mono: "JetBrains Mono".to_owned(),
+                math: "Noto Sans Math".to_owned(),
+            },
             scale: default_scale(),
             page: KitPageMetrics {
                 width_sub,
                 height_sub,
-                margin_x_sub: pt_to_sub(85),
+                margin_x_sub: pt_to_sub(72),
                 margin_y_sub: pt_to_sub(72),
             },
             palette: default_palette(),
@@ -278,7 +330,7 @@ pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
                 code: "K003".to_owned(),
                 severity: Severity::Error,
                 message: format!(
-                    "unknown kit `{other}`; built-in kits are `frisket` and `editorial`"
+                    "unknown kit `{other}`; built-in kits are `frisket`, `editorial`, and `executive`"
                 ),
                 span: None,
                 fixes: Vec::new(),
@@ -365,7 +417,7 @@ mod tests {
 
     #[test]
     fn builtin_kits_pass_all_font_and_contrast_checks() {
-        for kit_name in ["frisket", "editorial"] {
+        for kit_name in ["frisket", "editorial", "executive"] {
             let (spec, diags) = resolve_kit(kit_name, PageSize::Letter);
             assert!(diags.is_empty(), "kit {kit_name} failed checks: {diags:?}");
             assert!(wcag_contrast(&spec.palette.ink_hex, &spec.palette.paper_hex) > 14.0);

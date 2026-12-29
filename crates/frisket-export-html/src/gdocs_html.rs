@@ -1,39 +1,23 @@
-//! Google-Docs-calibrated inline HTML block & run emitters.
-//!
-//! Google Docs' clipboard HTML importer ignores external `<style>` rules and falls back to
-//! Arial 11pt whenever `font-family`, `font-size`, and `color` are not declared inline on
-//! individual `<span>` runs. Every helper here emits explicit inline styles on both block
-//! containers and inner `<span>` runs so copied hunks preserve exact kit typography, colors,
-//! callouts, shaded code blocks, hairline tables, and status pills on paste.
+//! Google-Docs-calibrated inline HTML block emitters.
 
 use std::collections::BTreeMap;
 
 use frisket_kernel::SUB_PER_PT;
 use frisket_model::ast::TableAlign;
-use frisket_model::layout::{
-    AssetMap, KitSpec, PlacedKind, PlacedLine, PlacedRow, PlacedRun, RunStyle,
-};
+use frisket_model::layout::{AssetMap, KitSpec, PlacedKind, PlacedLine, PlacedRow};
 
 use crate::base64::render_figure_html;
+use crate::gdocs_runs::{
+    body_font, escape_html, heading_font, mono_font, render_lines_html, status_pill_colors,
+};
 
-/// CSS `font-family` stack for body prose matching Google Docs' native font registry.
-pub(crate) fn body_font(kit: &KitSpec) -> String {
-    let fallback = if kit.fonts.body.contains("Serif") || kit.fonts.body == "Newsreader" {
-        "serif"
+fn body_size_str(kit: &KitSpec) -> String {
+    let pt = f64::from(kit.scale.body_size_sub) / f64::from(SUB_PER_PT);
+    if (pt - pt.round()).abs() < 0.01 {
+        format!("{:.0}pt", pt)
     } else {
-        "sans-serif"
-    };
-    format!("'{}',{fallback}", kit.fonts.body)
-}
-
-/// CSS `font-family` stack for headings matching Google Docs' native font registry.
-pub(crate) fn heading_font(kit: &KitSpec) -> String {
-    format!("'{}',sans-serif", kit.fonts.heading)
-}
-
-/// CSS `font-family` stack for monospace code & math.
-pub(crate) fn mono_font(kit: &KitSpec) -> String {
-    format!("'{}',monospace", kit.fonts.mono)
+        format!("{pt:.1}pt")
+    }
 }
 
 pub(crate) fn render_block_html(
@@ -44,10 +28,18 @@ pub(crate) fn render_block_html(
 ) {
     match kind {
         PlacedKind::TitleBanner {
+            eyebrow,
             title,
             subtitle,
             meta,
-        } => render_banner_html(title, subtitle.as_deref(), meta, kit, out),
+        } => render_banner_html(
+            eyebrow.as_deref(),
+            title,
+            subtitle.as_deref(),
+            meta,
+            kit,
+            out,
+        ),
         PlacedKind::Heading {
             level,
             number,
@@ -56,14 +48,15 @@ pub(crate) fn render_block_html(
         } => render_heading_html(*level, number, text, kit, out),
         PlacedKind::Paragraph { lines } => {
             let bf = body_font(kit);
+            let sz = body_size_str(kit);
             out.push_str(&format!(
-                "<p dir=\"ltr\" style=\"font-family:{bf};font-size:10.5pt;color:{};line-height:1.48;margin-top:0pt;margin-bottom:7.5pt;\">",
+                "<p dir=\"ltr\" style=\"font-family:{bf};font-size:{sz};color:{};line-height:1.5;margin-top:0pt;margin-bottom:8pt;\">",
                 kit.palette.ink_hex
             ));
-            render_lines_html(lines, "10.5pt", kit, out);
+            render_lines_html(lines, &sz, false, kit, out);
             out.push_str("</p>");
         }
-        PlacedKind::Code { lines, .. } => render_code_html(lines, kit, out),
+        PlacedKind::Code { lang, lines } => render_code_html(lang.as_deref(), lines, kit, out),
         PlacedKind::Math { number, body, .. } => {
             render_math_html(number.as_deref(), body, kit, out)
         }
@@ -87,7 +80,7 @@ pub(crate) fn render_block_html(
         PlacedKind::List { ordered, items } => render_list_html(*ordered, items, kit, out),
         PlacedKind::Divider => {
             out.push_str(&format!(
-                "<hr style=\"border:none;border-top:0.75pt solid {};margin:12pt 0;\">",
+                "<hr style=\"border:0;border-top:0.75pt solid {};margin:14pt 0;\">",
                 kit.palette.rule_hex
             ));
         }
@@ -95,6 +88,7 @@ pub(crate) fn render_block_html(
 }
 
 fn render_banner_html(
+    eyebrow: Option<&str>,
     title: &str,
     subtitle: Option<&str>,
     meta: &BTreeMap<String, String>,
@@ -103,46 +97,87 @@ fn render_banner_html(
 ) {
     let hf = heading_font(kit);
     let bf = body_font(kit);
+    if let Some(eb) = eyebrow {
+        out.push_str(&format!(
+            "<p dir=\"ltr\" style=\"font-family:{hf};font-size:8.5pt;font-weight:700;letter-spacing:0.06em;margin-top:0pt;margin-bottom:4pt;color:{};\"><span style=\"font-family:{hf};font-size:8.5pt;font-weight:700;color:{};background-color:transparent;\">{}</span></p>",
+            kit.palette.accent_hex,
+            kit.palette.accent_hex,
+            escape_html(eb)
+        ));
+    }
+    let title_html = title
+        .lines()
+        .map(escape_html)
+        .collect::<Vec<_>>()
+        .join("<br>");
     out.push_str(&format!(
-        "<h1 dir=\"ltr\" style=\"font-family:{hf};font-size:21pt;font-weight:700;line-height:1.2;margin-top:0pt;margin-bottom:6pt;color:{};\"><span style=\"font-family:{hf};font-size:21pt;font-weight:700;color:{};background-color:transparent;\">{}</span></h1>",
-        kit.palette.ink_hex,
-        kit.palette.ink_hex,
-        escape_html(title)
+        "<p dir=\"ltr\" data-frisket-role=\"title\" style=\"font-family:{hf};font-size:23pt;font-weight:700;line-height:1.18;margin-top:0pt;margin-bottom:6pt;color:{};\"><span style=\"font-family:{hf};font-size:23pt;font-weight:700;color:{};background-color:transparent;\">{title_html}</span></p>",
+        kit.palette.ink_hex, kit.palette.ink_hex
     ));
     if let Some(sub) = subtitle {
+        let sub_html = sub
+            .lines()
+            .map(escape_html)
+            .collect::<Vec<_>>()
+            .join("<br>");
         out.push_str(&format!(
-            "<p dir=\"ltr\" style=\"font-family:{bf};font-size:12pt;line-height:1.4;margin-top:0pt;margin-bottom:12pt;color:{};\"><span style=\"font-family:{bf};font-size:12pt;font-weight:400;color:{};background-color:transparent;\">{}</span></p>",
-            kit.palette.muted_hex,
-            kit.palette.muted_hex,
-            escape_html(sub)
+            "<p dir=\"ltr\" style=\"font-family:{bf};font-size:12pt;line-height:1.42;margin-top:0pt;margin-bottom:12pt;color:{};\"><span style=\"font-family:{bf};font-size:12pt;font-weight:400;color:{};background-color:transparent;\">{sub_html}</span></p>",
+            kit.palette.muted_hex, kit.palette.muted_hex
         ));
     }
     if !meta.is_empty() {
+        render_meta_table_html(meta, &hf, kit, out);
+    }
+}
+
+fn render_meta_table_html(
+    meta: &BTreeMap<String, String>,
+    hf: &str,
+    kit: &KitSpec,
+    out: &mut String,
+) {
+    let rule = &kit.palette.rule_hex;
+    out.push_str(&format!(
+        "<table style=\"width:100%;border-collapse:collapse;border-top:0.75pt solid {rule};border-bottom:0.75pt solid {rule};border-left:0pt solid #ffffff;border-right:0pt solid #ffffff;margin:0 0 16pt 0;\"><tr>"
+    ));
+    for (k, v) in meta {
         out.push_str(&format!(
-            "<table style=\"width:100%;border-collapse:collapse;border:none;border-top:0.75pt solid {};border-bottom:0.75pt solid {};margin:0 0 16pt 0;\"><tr>",
-            kit.palette.rule_hex, kit.palette.rule_hex
+            "<td style=\"padding:6pt 8pt;border-top:0.75pt solid {rule};border-bottom:0.75pt solid {rule};border-left:0pt solid #ffffff;border-right:0pt solid #ffffff;vertical-align:middle;\"><p dir=\"ltr\" style=\"margin:0;line-height:1.35;\"><span style=\"font-family:{hf};font-size:8pt;font-weight:700;color:{};background-color:transparent;\">{}</span>",
+            kit.palette.muted_hex,
+            escape_html(&format!("{}:", k.to_uppercase()))
         ));
-        for (k, v) in meta {
+        if k.eq_ignore_ascii_case("status") {
+            let (wash, txt) = status_pill_colors(v, kit);
             out.push_str(&format!(
-                "<td style=\"padding:6pt 8pt;border:none;border-top:0.75pt solid {};border-bottom:0.75pt solid {};vertical-align:top;\"><p dir=\"ltr\" style=\"margin:0;line-height:1.35;\"><span style=\"font-family:{hf};font-size:8.5pt;font-weight:600;color:{};\">{}</span><span style=\"font-family:{hf};font-size:9pt;font-weight:400;color:{};\">&#160;{}</span></p></td>",
-                kit.palette.rule_hex,
-                kit.palette.rule_hex,
-                kit.palette.muted_hex,
-                escape_html(&format!("{}:", k.to_uppercase())),
+                "<span style=\"font-family:{hf};font-size:8.5pt;font-weight:700;color:{txt};background-color:{wash};\">&#160;{}&#160;</span>",
+                escape_html(v)
+            ));
+        } else {
+            out.push_str(&format!(
+                "<span style=\"font-family:{hf};font-size:9pt;font-weight:400;color:{};background-color:transparent;\">&#160;{}</span>",
                 kit.palette.ink_hex,
                 escape_html(v)
             ));
         }
-        out.push_str("</tr></table>");
+        out.push_str("</p></td>");
     }
+    out.push_str("</tr></table>");
 }
 
 fn render_heading_html(level: u8, number: &str, text: &str, kit: &KitSpec, out: &mut String) {
     let hf = heading_font(kit);
-    let (tag, sz, mt) = match level {
-        1 => ("h2", "15pt", "20pt"),
-        2 => ("h3", "12.5pt", "14pt"),
-        _ => ("h4", "10.5pt", "10pt"),
+    let (tag, sz, mt, bottom_rule) = match level {
+        1 => (
+            "h1",
+            "16pt",
+            "22pt",
+            format!(
+                "border-bottom:0.5pt solid {};padding-bottom:4pt;",
+                kit.palette.rule_hex
+            ),
+        ),
+        2 => ("h2", "13pt", "16pt", String::new()),
+        _ => ("h3", "11pt", "12pt", String::new()),
     };
     let rendered = text
         .lines()
@@ -150,7 +185,7 @@ fn render_heading_html(level: u8, number: &str, text: &str, kit: &KitSpec, out: 
         .collect::<Vec<_>>()
         .join("<br>");
     out.push_str(&format!(
-        "<{tag} dir=\"ltr\" style=\"font-family:{hf};font-size:{sz};font-weight:700;line-height:1.3;margin-top:{mt};margin-bottom:6pt;color:{};\">",
+        "<{tag} dir=\"ltr\" style=\"font-family:{hf};font-size:{sz};font-weight:700;line-height:1.3;margin-top:{mt};margin-bottom:6pt;{bottom_rule}color:{};\">",
         kit.palette.ink_hex
     ));
     if !number.is_empty() {
@@ -166,20 +201,29 @@ fn render_heading_html(level: u8, number: &str, text: &str, kit: &KitSpec, out: 
     ));
 }
 
-fn render_code_html(lines: &[String], kit: &KitSpec, out: &mut String) {
+fn render_code_html(lang: Option<&str>, lines: &[String], kit: &KitSpec, out: &mut String) {
     let mf = mono_font(kit);
+    let hf = heading_font(kit);
     let body = lines
         .iter()
         .map(|l| escape_html(l))
         .collect::<Vec<_>>()
         .join("<br>");
-    out.push_str("<table style=\"width:100%;border-collapse:collapse;margin:6pt 0 10pt 0;\"><tr>");
+    out.push_str("<table style=\"width:100%;border-collapse:collapse;margin:6pt 0 12pt 0;\"><tr>");
     out.push_str(&format!(
-        "<td style=\"background-color:{};border:0.75pt solid {};padding:10pt 12pt;\"><p dir=\"ltr\" style=\"margin:0;line-height:1.42;font-family:{mf};font-size:9.25pt;color:{};\"><span style=\"font-family:{mf};font-size:9.25pt;font-weight:400;color:{};white-space:pre-wrap;\">{body}</span></p></td>",
-        kit.palette.surface_hex,
-        kit.palette.rule_hex,
-        kit.palette.ink_hex,
-        kit.palette.ink_hex
+        "<td style=\"background-color:{};border:0.75pt solid {};padding:10pt 12pt;\">",
+        kit.palette.surface_hex, kit.palette.rule_hex
+    ));
+    if let Some(l) = lang {
+        out.push_str(&format!(
+            "<p dir=\"ltr\" style=\"margin:0 0 4pt 0;text-align:right;line-height:1.0;\"><span style=\"font-family:{hf};font-size:7.5pt;font-weight:700;color:{};background-color:transparent;\">{}</span></p>",
+            kit.palette.muted_hex,
+            escape_html(&l.to_uppercase())
+        ));
+    }
+    out.push_str(&format!(
+        "<p dir=\"ltr\" style=\"margin:0;line-height:1.42;font-family:{mf};font-size:9pt;color:{};\"><span style=\"font-family:{mf};font-size:9pt;font-weight:400;color:{};white-space:pre-wrap;\">{body}</span></p></td>",
+        kit.palette.ink_hex, kit.palette.ink_hex
     ));
     out.push_str("</tr></table>");
 }
@@ -187,19 +231,18 @@ fn render_code_html(lines: &[String], kit: &KitSpec, out: &mut String) {
 fn render_math_html(number: Option<&str>, body: &str, kit: &KitSpec, out: &mut String) {
     let mf = mono_font(kit);
     let hf = heading_font(kit);
-    out.push_str(
-        "<table style=\"width:100%;border-collapse:collapse;border:none;margin:8pt 0;\"><tr>",
-    );
+    let surf = &kit.palette.surface_hex;
     out.push_str(&format!(
-        "<td style=\"background-color:{};border:none;padding:10pt 14pt;\"><p dir=\"ltr\" style=\"margin:0;\"><span style=\"font-family:{mf};font-size:10pt;color:{};\">{}</span></p></td>",
-        kit.palette.surface_hex,
+        "<table style=\"width:100%;border-collapse:collapse;border:0pt solid {surf};margin:8pt 0;\"><tr>"
+    ));
+    out.push_str(&format!(
+        "<td style=\"background-color:{surf};border:0pt solid {surf};padding:10pt 14pt;\"><p dir=\"ltr\" style=\"margin:0;\"><span style=\"font-family:{mf};font-size:10pt;color:{};background-color:transparent;\">{}</span></p></td>",
         kit.palette.ink_hex,
         escape_html(body)
     ));
     if let Some(num) = number {
         out.push_str(&format!(
-            "<td style=\"width:44pt;background-color:{};border:none;padding:10pt 12pt;text-align:right;\"><p dir=\"ltr\" style=\"margin:0;text-align:right;\"><span style=\"font-family:{hf};font-size:9.5pt;color:{};\">{}</span></p></td>",
-            kit.palette.surface_hex,
+            "<td style=\"width:44pt;background-color:{surf};border:0pt solid {surf};padding:10pt 12pt;text-align:right;\"><p dir=\"ltr\" style=\"margin:0;text-align:right;\"><span style=\"font-family:{hf};font-size:9.5pt;color:{};background-color:transparent;\">{}</span></p></td>",
             kit.palette.muted_hex,
             escape_html(num)
         ));
@@ -237,20 +280,27 @@ fn render_callout_html(
             kit.palette.accent_hex.as_str(),
             kit.palette.ink_hex.as_str(),
         ));
-    out.push_str("<table style=\"width:100%;border-collapse:collapse;border:none;margin:8pt 0 12pt 0;\"><tr>");
     out.push_str(&format!(
-        "<td style=\"background-color:{wash};border-top:none;border-right:none;border-bottom:none;border-left:3.5pt solid {accent};padding:10pt 14pt;\">"
+        "<table style=\"width:100%;border-collapse:collapse;border:0pt solid {wash};margin:8pt 0 12pt 0;\"><tr>"
+    ));
+    out.push_str(&format!(
+        "<td style=\"background-color:{wash};border-top:0pt solid {wash};border-right:0pt solid {wash};border-bottom:0pt solid {wash};border-left:3.5pt solid {accent};padding:10pt 14pt;\">"
     ));
     out.push_str(&format!(
         "<p dir=\"ltr\" style=\"font-family:{hf};font-size:9.5pt;font-weight:700;margin-top:0pt;margin-bottom:4pt;color:{txt};\"><span style=\"font-family:{hf};font-size:9.5pt;font-weight:700;color:{txt};background-color:transparent;\">{}</span></p>",
         escape_html(title)
     ));
-    for p in paragraphs {
+    for (p_idx, p) in paragraphs.iter().enumerate() {
+        let mb = if p_idx + 1 == paragraphs.len() {
+            "0pt"
+        } else {
+            "4pt"
+        };
         out.push_str(&format!(
-            "<p dir=\"ltr\" style=\"font-family:{bf};font-size:9.5pt;line-height:1.42;margin-top:0pt;margin-bottom:4pt;color:{};\">",
+            "<p dir=\"ltr\" style=\"font-family:{bf};font-size:9.5pt;line-height:1.44;margin-top:0pt;margin-bottom:{mb};color:{};\">",
             kit.palette.ink_hex
         ));
-        render_lines_html(p, "9.5pt", kit, out);
+        render_lines_html(p, "9.5pt", false, kit, out);
         out.push_str("</p>");
     }
     out.push_str("</td></tr></table>");
@@ -258,10 +308,31 @@ fn render_callout_html(
 
 fn render_table_html(col_widths_sub: &[i32], rows: &[PlacedRow], kit: &KitSpec, out: &mut String) {
     let hf = heading_font(kit);
+    let data_rows = rows.iter().filter(|r| !r.is_header).count();
+    let mut body_idx = 0usize;
     out.push_str(
-        "<table style=\"width:100%;border-collapse:collapse;border:none;margin:8pt 0 12pt 0;\">",
+        "<table style=\"width:100%;border-collapse:collapse;border:0pt solid #ffffff;margin:8pt 0 14pt 0;\">",
     );
     for row in rows {
+        let (tag, bg, border) = if row.is_header {
+            (
+                "th",
+                kit.palette.surface_hex.as_str(),
+                format!("1pt solid {}", kit.palette.muted_hex),
+            )
+        } else {
+            let row_bg = if data_rows >= 4 && body_idx % 2 == 1 {
+                "#FAFBFD"
+            } else {
+                "#ffffff"
+            };
+            body_idx += 1;
+            (
+                "td",
+                row_bg,
+                format!("0.5pt solid {}", kit.palette.rule_hex),
+            )
+        };
         out.push_str("<tr>");
         for (ci, cell) in row.cells.iter().enumerate() {
             let align = match cell.align {
@@ -270,23 +341,14 @@ fn render_table_html(col_widths_sub: &[i32], rows: &[PlacedRow], kit: &KitSpec, 
                 TableAlign::Left => "left",
             };
             let w_pt = col_widths_sub.get(ci).map_or(80, |w| w / SUB_PER_PT);
-            let (tag, bg, border) = if row.is_header {
-                (
-                    "th",
-                    kit.palette.surface_hex.as_str(),
-                    format!("1pt solid {}", kit.palette.muted_hex),
-                )
-            } else {
-                (
-                    "td",
-                    "#ffffff",
-                    format!("0.5pt solid {}", kit.palette.rule_hex),
-                )
-            };
             out.push_str(&format!(
-                "<{tag} style=\"width:{w_pt}pt;text-align:{align};background-color:{bg};border-top:none;border-left:none;border-right:none;border-bottom:{border};padding:5pt 6pt;vertical-align:middle;\"><p dir=\"ltr\" style=\"margin:0;text-align:{align};font-family:{hf};font-size:9.5pt;line-height:1.38;\">"
+                "<{tag} style=\"width:{w_pt}pt;text-align:{align};background-color:{bg};border-top:0pt solid {bg};border-left:0pt solid {bg};border-right:0pt solid {bg};border-bottom:{border};padding:6pt 7pt;vertical-align:middle;\"><p dir=\"ltr\" style=\"margin:0;text-align:{align};font-family:{hf};font-size:9.5pt;line-height:1.38;\">"
             ));
-            render_lines_html(&cell.lines, "9.5pt", kit, out);
+            if cell.lines.is_empty() {
+                out.push_str("&#160;");
+            } else {
+                render_lines_html(&cell.lines, "9.5pt", true, kit, out);
+            }
             out.push_str(&format!("</p></{tag}>"));
         }
         out.push_str("</tr>");
@@ -296,81 +358,18 @@ fn render_table_html(col_widths_sub: &[i32], rows: &[PlacedRow], kit: &KitSpec, 
 
 fn render_list_html(ordered: bool, items: &[Vec<PlacedLine>], kit: &KitSpec, out: &mut String) {
     let bf = body_font(kit);
+    let sz = body_size_str(kit);
     let tag = if ordered { "ol" } else { "ul" };
     out.push_str(&format!(
         "<{tag} style=\"margin-top:0pt;margin-bottom:8pt;padding-left:20pt;\">"
     ));
     for item in items {
         out.push_str(&format!(
-            "<li dir=\"ltr\" style=\"font-family:{bf};font-size:10.5pt;color:{};line-height:1.48;margin-bottom:3pt;\"><p dir=\"ltr\" style=\"margin:0;line-height:1.48;\">",
+            "<li dir=\"ltr\" style=\"font-family:{bf};font-size:{sz};color:{};line-height:1.5;margin-bottom:3pt;\"><p dir=\"ltr\" style=\"margin-top:0pt;margin-bottom:3pt;line-height:1.5;\">",
             kit.palette.ink_hex
         ));
-        render_lines_html(item, "10.5pt", kit, out);
+        render_lines_html(item, &sz, false, kit, out);
         out.push_str("</p></li>");
     }
     out.push_str(&format!("</{tag}>"));
-}
-
-fn render_lines_html(lines: &[PlacedLine], size_pt: &str, kit: &KitSpec, out: &mut String) {
-    for (li, line) in lines.iter().enumerate() {
-        if li > 0 {
-            out.push(' ');
-        }
-        for run in &line.runs {
-            render_run_html(run, size_pt, kit, out);
-        }
-    }
-}
-
-fn render_run_html(run: &PlacedRun, size_pt: &str, kit: &KitSpec, out: &mut String) {
-    let bf = body_font(kit);
-    let hf = heading_font(kit);
-    let mf = mono_font(kit);
-    let ink = &kit.palette.ink_hex;
-    match run.style {
-        RunStyle::Bold => out.push_str(&format!(
-            "<span style=\"font-family:{bf};font-size:{size_pt};font-weight:700;font-style:normal;color:{ink};background-color:transparent;\">{}</span>",
-            escape_html(&run.text)
-        )),
-        RunStyle::Italic => out.push_str(&format!(
-            "<span style=\"font-family:{bf};font-size:{size_pt};font-weight:400;font-style:italic;color:{ink};background-color:transparent;\">{}</span>",
-            escape_html(&run.text)
-        )),
-        RunStyle::Code => out.push_str(&format!(
-            "<span style=\"font-family:{mf};font-size:9.25pt;font-weight:400;color:{ink};background-color:{};\">&#160;{}&#160;</span>",
-            kit.palette.surface_hex,
-            escape_html(&run.text)
-        )),
-        RunStyle::Badge => {
-            let role = run.role.as_deref().unwrap_or("slate");
-            let (wash, txt) = kit
-                .role(role)
-                .map(|r| (r.wash_hex.as_str(), r.text_hex.as_str()))
-                .unwrap_or((kit.palette.surface_hex.as_str(), ink.as_str()));
-            out.push_str(&format!(
-                "<span style=\"font-family:{hf};font-size:8.5pt;font-weight:600;color:{txt};background-color:{wash};\">&#160;{}&#160;</span>",
-                escape_html(&run.text)
-            ));
-        }
-        RunStyle::Link => out.push_str(&format!(
-            "<span style=\"font-family:{bf};font-size:{size_pt};font-weight:400;color:{};text-decoration:underline;background-color:transparent;\">{}</span>",
-            kit.palette.accent_hex,
-            escape_html(&run.text)
-        )),
-        RunStyle::Math => out.push_str(&format!(
-            "<span style=\"font-family:{mf};font-size:9.5pt;font-weight:400;color:{ink};background-color:transparent;\">{}</span>",
-            escape_html(&run.text)
-        )),
-        RunStyle::Regular => out.push_str(&format!(
-            "<span style=\"font-family:{bf};font-size:{size_pt};font-weight:400;font-style:normal;color:{ink};background-color:transparent;\">{}</span>",
-            escape_html(&run.text)
-        )),
-    }
-}
-
-pub(crate) fn escape_html(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }

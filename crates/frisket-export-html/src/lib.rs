@@ -5,13 +5,15 @@
 mod base64;
 mod deck;
 mod gdocs_html;
+mod gdocs_runs;
 
 pub use deck::render_deck_html;
 
 use frisket_kernel::SUB_PER_PT;
 use frisket_model::layout::{AssetMap, KitSpec, PlacedDoc};
 
-use crate::gdocs_html::{body_font, escape_html, render_block_html};
+use crate::gdocs_html::render_block_html;
+use crate::gdocs_runs::{body_font, escape_html};
 
 /// Render a kernel-validated [`PlacedDoc`] into a standalone, calibrated HTML preview with
 /// per-section **Copy for Google Docs** buttons (`ClipboardItem` `text/html` + `text/plain`).
@@ -82,10 +84,11 @@ pub fn render_html_workbench_with_assets(
 
     out.push_str("</main>\n<div id=\"toast\" class=\"toast\" role=\"status\" aria-live=\"polite\"></div>\n<script>\n");
     out.push_str("function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800);}\n");
-    out.push_str("function wrapGdocs(h){return '<meta charset=\"utf-8\"><b style=\"font-weight:normal;\" id=\"docs-internal-guid-frisket\">'+h+'</b>';}\n");
+    out.push_str("function wrapGdocs(h){const norm=h.replace(/font-weight:\\s*600/gi,'font-weight:700');return '<meta charset=\"utf-8\"><b style=\"font-weight:normal;\" id=\"docs-internal-guid-frisket\">'+norm+'</b>';}\n");
+    out.push_str("function joinHunks(parts){const sep='<p dir=\"ltr\" style=\"margin-top:0pt;margin-bottom:0pt;line-height:1.0;font-size:2pt;\">&#160;</p>';let out='';for(let i=0;i<parts.length;i++){const cur=parts[i].trim();if(i>0&&out.endsWith('</table>')&&cur.startsWith('<table')){out+=sep;}out+=(i>0?'\\n':'')+cur;}return out;}\n");
     out.push_str("async function copyHtml(html,txt,label){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([wrapGdocs(html)],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})})]);showToast('Copied '+label+' for Google Docs');}\n");
     out.push_str("async function copyHunk(i){const el=document.getElementById('hunk-'+i);await copyHtml(el.innerHTML,el.innerText,'hunk #'+(i+1));}\n");
-    out.push_str("async function copyAll(){const parts=[...document.querySelectorAll('.hunk-body')];await copyHtml(parts.map(e=>e.innerHTML).join('\\n'),parts.map(e=>e.innerText).join('\\n\\n'),'full document');}\n");
+    out.push_str("async function copyAll(){const parts=[...document.querySelectorAll('.hunk-body')];await copyHtml(joinHunks(parts.map(e=>e.innerHTML)),parts.map(e=>e.innerText).join('\\n\\n'),'full document');}\n");
     out.push_str("</script>\n</body>\n</html>\n");
     out
 }

@@ -1,6 +1,6 @@
 //! Pure Base64 encoder (RFC 4648) for embedding 3x PNG figures in calibrated HTML workbenches.
 
-use crate::gdocs_html::{heading_font, mono_font};
+use crate::gdocs_runs::{heading_font, mono_font};
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 

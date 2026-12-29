@@ -1,8 +1,9 @@
-//! Font subsetting, glyph width tables, and ToUnicode CMap generation for embedded PDF Type0 fonts.
+//! Font subsetting, glyph width tables, and ToUnicode CMap generation for 6 embedded PDF Type0 fonts.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use frisket_model::layout::{PlacedDoc, PlacedKind, PlacedLine, RunStyle};
+use frisket_model::deck::PlacedDeck;
+use frisket_model::layout::PlacedDoc;
 use pdf_writer::types::{CidFontType, FontFlags, SystemInfo};
 use pdf_writer::{Filter, Finish, Name, Pdf, Rect as PdfRect, Ref, Str};
 use skrifa::MetadataProvider;
@@ -10,37 +11,73 @@ use skrifa::instance::{LocationRef, Size};
 use skrifa::raw::FontRef;
 use subsetter::{GlyphRemapper, subset};
 
+use crate::font_collect::{collect_deck_chars, collect_doc_chars, seeded_char_map};
 use crate::images::zlib_compress;
 
-/// Font bytes provided by `frisket-engine` from `frisket-kit`.
+/// Five PDF object references for a single embedded Type0 CID font.
+pub(crate) type FontRefTuple = (Ref, Ref, Ref, Ref, Ref);
+
+/// Six font cuts provided by `frisket-engine` from `frisket-kit`.
 #[derive(Clone, Copy)]
 pub struct PdfFonts<'a> {
-    pub regular: &'a [u8],
-    pub italic: &'a [u8],
+    pub body_regular: &'a [u8],
+    pub body_bold: &'a [u8],
+    pub body_italic: &'a [u8],
+    pub heading_regular: &'a [u8],
+    pub heading_bold: &'a [u8],
     pub mono: &'a [u8],
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum PdfFontSlot {
-    Regular,
-    Italic,
+    BodyRegular,
+    BodyBold,
+    BodyItalic,
+    HeadingRegular,
+    HeadingBold,
     Mono,
 }
 
 impl PdfFontSlot {
+    pub(crate) const ALL: [Self; 6] = [
+        Self::BodyRegular,
+        Self::BodyBold,
+        Self::BodyItalic,
+        Self::HeadingRegular,
+        Self::HeadingBold,
+        Self::Mono,
+    ];
+
     pub(crate) fn pdf_name(self) -> &'static [u8] {
         match self {
-            Self::Regular => b"F1",
-            Self::Italic => b"F2",
-            Self::Mono => b"F3",
+            Self::BodyRegular => b"F1",
+            Self::BodyBold => b"F2",
+            Self::BodyItalic => b"F3",
+            Self::HeadingRegular => b"F4",
+            Self::HeadingBold => b"F5",
+            Self::Mono => b"F6",
         }
     }
 
     pub(crate) fn base_name(self) -> &'static str {
         match self {
-            Self::Regular => "FrisketInter",
-            Self::Italic => "FrisketInterItalic",
-            Self::Mono => "FrisketJetBrainsMono",
+            Self::BodyRegular => "FrisketBody",
+            Self::BodyBold => "FrisketBodyBold",
+            Self::BodyItalic => "FrisketBodyItalic",
+            Self::HeadingRegular => "FrisketHeading",
+            Self::HeadingBold => "FrisketHeadingBold",
+            Self::Mono => "FrisketMono",
+        }
+    }
+
+    fn bytes<'a>(self, fonts: PdfFonts<'a>) -> &'a [u8] {
+        match self {
+            Self::BodyRegular => fonts.body_regular,
+            Self::BodyBold => fonts.body_bold,
+            Self::BodyItalic => fonts.body_italic,
+            Self::HeadingRegular => fonts.heading_regular,
+            Self::HeadingBold => fonts.heading_bold,
+            Self::Mono => fonts.mono,
         }
     }
 }
@@ -57,170 +94,72 @@ pub(crate) struct SubsetFont {
 }
 
 pub(crate) struct FontEncoder<'a> {
-    pub(crate) regular: SubsetFont,
-    pub(crate) italic: SubsetFont,
-    pub(crate) mono: SubsetFont,
-    reg_ref: Option<FontRef<'a>>,
-    ita_ref: Option<FontRef<'a>>,
-    mono_ref: Option<FontRef<'a>>,
+    subsets: BTreeMap<PdfFontSlot, SubsetFont>,
+    refs: BTreeMap<PdfFontSlot, FontRef<'a>>,
 }
 
 impl<'a> FontEncoder<'a> {
     pub(crate) fn build(doc: &PlacedDoc, fonts: PdfFonts<'a>) -> Self {
-        let mut chars_used: BTreeMap<PdfFontSlot, BTreeSet<char>> = BTreeMap::new();
-        for slot in [PdfFontSlot::Regular, PdfFontSlot::Italic, PdfFontSlot::Mono] {
-            let set = chars_used.entry(slot).or_default();
-            for ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,:;-–—()[]/§'\"“”’\u{00A0}".chars() {
-                set.insert(ch);
+        let mut chars_used = seeded_char_map();
+        collect_doc_chars(doc, &mut chars_used);
+        Self::from_chars(fonts, &chars_used)
+    }
+
+    pub(crate) fn build_for_deck(deck: &PlacedDeck, fonts: PdfFonts<'a>) -> Self {
+        let mut chars_used = seeded_char_map();
+        collect_deck_chars(deck, &mut chars_used);
+        Self::from_chars(fonts, &chars_used)
+    }
+
+    fn from_chars(fonts: PdfFonts<'a>, chars_used: &BTreeMap<PdfFontSlot, BTreeSet<char>>) -> Self {
+        let mut subsets = BTreeMap::new();
+        let mut refs = BTreeMap::new();
+        for slot in PdfFontSlot::ALL {
+            let raw = slot.bytes(fonts);
+            let empty = BTreeSet::new();
+            let set = chars_used.get(&slot).unwrap_or(&empty);
+            subsets.insert(slot, build_subset_font(slot, raw, set));
+            if let Ok(fr) = FontRef::new(raw) {
+                refs.insert(slot, fr);
             }
         }
-        collect_doc_chars(doc, &mut chars_used);
-
-        Self {
-            regular: build_subset_font(
-                PdfFontSlot::Regular,
-                fonts.regular,
-                &chars_used[&PdfFontSlot::Regular],
-            ),
-            italic: build_subset_font(
-                PdfFontSlot::Italic,
-                fonts.italic,
-                &chars_used[&PdfFontSlot::Italic],
-            ),
-            mono: build_subset_font(
-                PdfFontSlot::Mono,
-                fonts.mono,
-                &chars_used[&PdfFontSlot::Mono],
-            ),
-            reg_ref: FontRef::new(fonts.regular).ok(),
-            ita_ref: FontRef::new(fonts.italic).ok(),
-            mono_ref: FontRef::new(fonts.mono).ok(),
-        }
+        Self { subsets, refs }
     }
 
     pub(crate) fn encode(&self, slot: PdfFontSlot, text: &str) -> Vec<u8> {
-        let (sf, fref) = match slot {
-            PdfFontSlot::Regular => (&self.regular, self.reg_ref.as_ref()),
-            PdfFontSlot::Italic => (&self.italic, self.ita_ref.as_ref()),
-            PdfFontSlot::Mono => (&self.mono, self.mono_ref.as_ref()),
+        let Some(sf) = self.subsets.get(&slot) else {
+            return Vec::new();
+        };
+        let Some(font) = self.refs.get(&slot) else {
+            return Vec::new();
         };
         let mut bytes = Vec::with_capacity(text.len() * 2);
-        if let Some(font) = fref {
-            let cm = font.charmap();
-            for ch in text.chars() {
-                let old_gid = cm.map(ch).map(|g| g.to_u32() as u16).unwrap_or(0);
-                let new_gid = sf.remapper.get(old_gid).unwrap_or(0);
-                bytes.extend_from_slice(&new_gid.to_be_bytes());
-            }
+        let cm = font.charmap();
+        for ch in text.chars() {
+            let old_gid = cm.map(ch).map(|g| g.to_u32() as u16).unwrap_or(0);
+            let new_gid = sf.remapper.get(old_gid).unwrap_or(0);
+            bytes.extend_from_slice(&new_gid.to_be_bytes());
         }
         bytes
     }
 
+    /// Measure exact text advance width in points for right-alignment and centering.
+    pub(crate) fn measure_width_pt(&self, slot: PdfFontSlot, size_pt: f32, text: &str) -> f32 {
+        let Some(font) = self.refs.get(&slot) else {
+            return (text.chars().count() as f32) * size_pt * 0.55;
+        };
+        let cm = font.charmap();
+        let metrics = font.glyph_metrics(Size::new(size_pt), LocationRef::default());
+        let mut total = 0.0_f32;
+        for ch in text.chars() {
+            let gid = cm.map(ch).unwrap_or_default();
+            total += metrics.advance_width(gid).unwrap_or(size_pt * 0.55);
+        }
+        total
+    }
+
     pub(crate) fn subset(&self, slot: PdfFontSlot) -> &SubsetFont {
-        match slot {
-            PdfFontSlot::Regular => &self.regular,
-            PdfFontSlot::Italic => &self.italic,
-            PdfFontSlot::Mono => &self.mono,
-        }
-    }
-}
-
-fn collect_doc_chars(doc: &PlacedDoc, out: &mut BTreeMap<PdfFontSlot, BTreeSet<char>>) {
-    if let Some(t) = &doc.title {
-        add_chars(out, PdfFontSlot::Regular, t);
-    }
-    if let Some(s) = &doc.subtitle {
-        add_chars(out, PdfFontSlot::Regular, s);
-    }
-    for block in &doc.blocks {
-        collect_kind_chars(&block.kind, out);
-    }
-}
-
-fn collect_kind_chars(kind: &PlacedKind, out: &mut BTreeMap<PdfFontSlot, BTreeSet<char>>) {
-    match kind {
-        PlacedKind::TitleBanner {
-            title,
-            subtitle,
-            meta,
-        } => {
-            add_chars(out, PdfFontSlot::Regular, title);
-            if let Some(sub) = subtitle {
-                add_chars(out, PdfFontSlot::Regular, sub);
-            }
-            for (k, v) in meta {
-                add_chars(out, PdfFontSlot::Regular, &k.to_uppercase());
-                add_chars(out, PdfFontSlot::Regular, v);
-            }
-        }
-        PlacedKind::Heading { number, text, .. } => {
-            add_chars(out, PdfFontSlot::Regular, number);
-            add_chars(out, PdfFontSlot::Regular, text);
-        }
-        PlacedKind::Paragraph { lines } => collect_lines_chars(lines, out),
-        PlacedKind::Code { lines, .. } => {
-            for l in lines {
-                add_chars(out, PdfFontSlot::Mono, l);
-            }
-        }
-        PlacedKind::Math { number, body, .. } => {
-            add_chars(out, PdfFontSlot::Mono, body);
-            if let Some(n) = number {
-                add_chars(out, PdfFontSlot::Regular, n);
-            }
-        }
-        PlacedKind::Callout {
-            title, paragraphs, ..
-        } => {
-            add_chars(out, PdfFontSlot::Regular, title);
-            for p in paragraphs {
-                collect_lines_chars(p, out);
-            }
-        }
-        PlacedKind::Table { rows, .. } => {
-            for r in rows {
-                for c in &r.cells {
-                    collect_lines_chars(&c.lines, out);
-                }
-            }
-        }
-        PlacedKind::Figure {
-            number,
-            src,
-            caption,
-            ..
-        } => {
-            add_chars(out, PdfFontSlot::Regular, number);
-            add_chars(out, PdfFontSlot::Regular, caption);
-            add_chars(out, PdfFontSlot::Mono, src);
-        }
-        PlacedKind::List { items, .. } => {
-            add_chars(out, PdfFontSlot::Regular, "•");
-            for it in items {
-                collect_lines_chars(it, out);
-            }
-        }
-        PlacedKind::Divider => {}
-    }
-}
-
-fn collect_lines_chars(lines: &[PlacedLine], out: &mut BTreeMap<PdfFontSlot, BTreeSet<char>>) {
-    for line in lines {
-        for run in &line.runs {
-            let slot = match run.style {
-                RunStyle::Italic => PdfFontSlot::Italic,
-                RunStyle::Code | RunStyle::Math => PdfFontSlot::Mono,
-                _ => PdfFontSlot::Regular,
-            };
-            add_chars(out, slot, &run.text);
-        }
-    }
-}
-
-fn add_chars(out: &mut BTreeMap<PdfFontSlot, BTreeSet<char>>, slot: PdfFontSlot, s: &str) {
-    let set = out.entry(slot).or_default();
-    for ch in s.chars() {
-        set.insert(ch);
+        &self.subsets[&slot]
     }
 }
 
@@ -266,7 +205,7 @@ fn build_subset_font(slot: PdfFontSlot, raw_ttf: &[u8], chars: &BTreeSet<char>) 
     }
 }
 
-pub(crate) fn write_embedded_font(pdf: &mut Pdf, refs: (Ref, Ref, Ref, Ref, Ref), sf: &SubsetFont) {
+pub(crate) fn write_embedded_font(pdf: &mut Pdf, refs: FontRefTuple, sf: &SubsetFont) {
     let (type0_id, cid_id, desc_id, stream_id, cmap_id) = refs;
     let base_name = Name(sf.slot.base_name().as_bytes());
     let compressed_font = zlib_compress(&sf.subset_bytes);
@@ -275,11 +214,15 @@ pub(crate) fn write_embedded_font(pdf: &mut Pdf, refs: (Ref, Ref, Ref, Ref, Ref)
         .pair(Name(b"Length1"), sf.subset_bytes.len() as i32)
         .finish();
 
+    let stem_v = match sf.slot {
+        PdfFontSlot::BodyBold | PdfFontSlot::HeadingBold => 120.0,
+        _ => 80.0,
+    };
     let mut desc = pdf.font_descriptor(desc_id);
     desc.name(base_name)
         .flags(FontFlags::NON_SYMBOLIC)
         .bbox(sf.bbox)
-        .italic_angle(if sf.slot == PdfFontSlot::Italic {
+        .italic_angle(if sf.slot == PdfFontSlot::BodyItalic {
             -10.0
         } else {
             0.0
@@ -287,7 +230,7 @@ pub(crate) fn write_embedded_font(pdf: &mut Pdf, refs: (Ref, Ref, Ref, Ref, Ref)
         .ascent(sf.ascent)
         .descent(sf.descent)
         .cap_height(sf.ascent * 0.72)
-        .stem_v(80.0)
+        .stem_v(stem_v)
         .font_file2(stream_id);
     desc.finish();
 

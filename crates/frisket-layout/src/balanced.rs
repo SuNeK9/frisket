@@ -184,8 +184,11 @@ mod tests {
     #[test]
     fn heading_wrapping_avoids_single_word_runt() {
         let fonts = FontBundle {
-            regular: SERIF,
-            italic: SERIF,
+            body_regular: SERIF,
+            body_bold: SERIF,
+            body_italic: SERIF,
+            heading_regular: SERIF,
+            heading_bold: SERIF,
             mono: SERIF,
         };
         let measurer = Measurer::new(fonts).expect("fonts load");

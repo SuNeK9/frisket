@@ -38,17 +38,24 @@ pub(crate) fn place_card_grid(
     let total_h = area.y1 - area.y0;
     let col_w = (total_w - gutter * (cols as i32 - 1)) / (cols as i32);
     let max_row_h = (total_h - gutter * (rows as i32 - 1)) / (rows as i32);
-    let inner_w = col_w.saturating_sub(pt_to_sub(24)).max(pt_to_sub(80));
-    let body_sz = pt_to_sub(12);
+    let inner_w = col_w.saturating_sub(pt_to_sub(28)).max(pt_to_sub(80));
+    let body_sz = kit.scale.mono_size_sub.max(pt_to_sub(12));
+    let title_sz = kit.scale.h3_size_sub.max(pt_to_sub(14));
+    let title_lead = title_sz.saturating_mul(13) / 10;
 
     let mut measured = Vec::with_capacity(cards.len());
     for (idx, (role, raw_title, kids)) in cards.iter().enumerate() {
-        let title_lines =
-            break_balanced(raw_title, inner_w, pt_to_sub(14), FaceKind::Bold, measurer);
+        let title_lines = break_balanced(
+            raw_title,
+            inner_w,
+            title_sz,
+            FaceKind::HeadingBold,
+            measurer,
+        );
         let (paras, bullets, body_h) =
             measure_slot_text(kids, inner_w, body_sz, kit, refs, measurer);
         let nat_h =
-            pt_to_sub(28) + pt_to_sub(18).saturating_mul(title_lines.len().max(1) as i32) + body_h;
+            pt_to_sub(34) + title_lead.saturating_mul(title_lines.len().max(1) as i32) + body_h;
         measured.push((idx, role.clone(), title_lines, paras, bullets, nat_h));
     }
 

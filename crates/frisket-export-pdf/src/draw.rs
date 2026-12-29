@@ -6,10 +6,9 @@ use frisket_kernel::SUB_PER_PT;
 use frisket_model::layout::{KitSpec, PlacedBlock, PlacedKind, PlacedLine, RunStyle};
 use pdf_writer::{Content, Name, Ref, Str};
 
-use crate::draw_blocks::{
-    draw_banner, draw_callout, draw_figure, draw_heading, draw_list, draw_table,
-};
-use crate::draw_tympan::TympanVector;
+use crate::draw_banner::{draw_banner, draw_code, draw_heading, draw_math};
+use crate::draw_blocks::{draw_callout, draw_figure, draw_list, draw_table};
+use crate::draw_tympan::{TympanVector, emit_rounded_rect_path};
 use crate::fonts::{FontEncoder, PdfFontSlot};
 
 pub(crate) fn sub_to_pt(sub: i32) -> f32 {
@@ -61,22 +60,23 @@ pub(crate) fn draw_running_chrome(
 
     draw_text(
         content,
-        PdfFontSlot::Regular,
+        PdfFontSlot::HeadingRegular,
         8.5,
         margin_x,
         header_y,
         muted,
-        &enc.encode(PdfFontSlot::Regular, title),
+        &enc.encode(PdfFontSlot::HeadingRegular, title),
     );
     let page_str = format!("Page {page_num} of {page_count}");
+    let pw = enc.measure_width_pt(PdfFontSlot::HeadingRegular, 8.5, &page_str);
     draw_text(
         content,
-        PdfFontSlot::Regular,
+        PdfFontSlot::HeadingRegular,
         8.5,
-        right_x - 52.0,
+        (right_x - pw).max(margin_x),
         footer_y,
         muted,
-        &enc.encode(PdfFontSlot::Regular, &page_str),
+        &enc.encode(PdfFontSlot::HeadingRegular, &page_str),
     );
 }
 
@@ -96,6 +96,7 @@ pub(crate) fn draw_block(
 
     match &block.kind {
         PlacedKind::TitleBanner {
+            eyebrow,
             title,
             subtitle,
             meta,
@@ -105,6 +106,7 @@ pub(crate) fn draw_block(
                 x0,
                 x1,
                 top_y,
+                eyebrow.as_deref(),
                 title,
                 subtitle.as_deref(),
                 meta,
@@ -118,7 +120,7 @@ pub(crate) fn draw_block(
             text,
             ..
         } => {
-            draw_heading(content, x0, top_y, *level, number, text, kit, enc);
+            draw_heading(content, x0, x1, top_y, *level, number, text, kit, enc);
         }
         PlacedKind::Paragraph { lines } => {
             let sz = sub_to_pt(kit.scale.body_size_sub);
@@ -135,7 +137,17 @@ pub(crate) fn draw_block(
                 );
             }
         }
-        PlacedKind::Code { lines, .. } => draw_code(content, x0, x1, top_y, bot_y, lines, kit, enc),
+        PlacedKind::Code { lang, lines } => draw_code(
+            content,
+            x0,
+            x1,
+            top_y,
+            bot_y,
+            lang.as_deref(),
+            lines,
+            kit,
+            enc,
+        ),
         PlacedKind::Math { number, body, .. } => {
             draw_math(
                 content,
@@ -203,82 +215,6 @@ pub(crate) fn draw_block(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn draw_code(
-    content: &mut Content,
-    x0: f32,
-    x1: f32,
-    top_y: f32,
-    bot_y: f32,
-    lines: &[String],
-    kit: &KitSpec,
-    enc: &FontEncoder<'_>,
-) {
-    let surf = hex_rgb(&kit.palette.surface_hex);
-    let rule = hex_rgb(&kit.palette.rule_hex);
-    let ink = hex_rgb(&kit.palette.ink_hex);
-    content.set_fill_rgb(surf.0, surf.1, surf.2);
-    content
-        .rect(x0, bot_y, x1 - x0, top_y - bot_y)
-        .fill_nonzero();
-    content.set_stroke_rgb(rule.0, rule.1, rule.2);
-    content.set_line_width(0.6);
-    content.rect(x0, bot_y, x1 - x0, top_y - bot_y).stroke();
-    let sz = sub_to_pt(kit.scale.mono_size_sub);
-    for (li, line) in lines.iter().enumerate() {
-        let y = top_y - 10.0 - sz - (li as f32) * 13.0;
-        draw_text(
-            content,
-            PdfFontSlot::Mono,
-            sz,
-            x0 + 12.0,
-            y,
-            ink,
-            &enc.encode(PdfFontSlot::Mono, line),
-        );
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn draw_math(
-    content: &mut Content,
-    x0: f32,
-    x1: f32,
-    top_y: f32,
-    bot_y: f32,
-    number: Option<&str>,
-    body: &str,
-    kit: &KitSpec,
-    enc: &FontEncoder<'_>,
-) {
-    let surf = hex_rgb(&kit.palette.surface_hex);
-    content.set_fill_rgb(surf.0, surf.1, surf.2);
-    content
-        .rect(x0, bot_y, x1 - x0, top_y - bot_y)
-        .fill_nonzero();
-    let y = bot_y + (top_y - bot_y) * 0.35;
-    draw_text(
-        content,
-        PdfFontSlot::Mono,
-        10.0,
-        x0 + 16.0,
-        y,
-        hex_rgb(&kit.palette.ink_hex),
-        &enc.encode(PdfFontSlot::Mono, body),
-    );
-    if let Some(num) = number {
-        draw_text(
-            content,
-            PdfFontSlot::Regular,
-            9.0,
-            x1 - 28.0,
-            y,
-            hex_rgb(&kit.palette.muted_hex),
-            &enc.encode(PdfFontSlot::Regular, num),
-        );
-    }
-}
-
 pub(crate) fn draw_placed_line(
     content: &mut Content,
     start_x: f32,
@@ -288,23 +224,54 @@ pub(crate) fn draw_placed_line(
     line: &PlacedLine,
     enc: &FontEncoder<'_>,
 ) {
+    draw_placed_line_styled(content, start_x, y, base_size, false, kit, line, enc);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_placed_line_styled(
+    content: &mut Content,
+    start_x: f32,
+    y: f32,
+    base_size: f32,
+    use_heading_family: bool,
+    kit: &KitSpec,
+    line: &PlacedLine,
+    enc: &FontEncoder<'_>,
+) {
     let mut x = start_x;
     let ink = hex_rgb(&kit.palette.ink_hex);
     let surf = hex_rgb(&kit.palette.surface_hex);
+    let rule = hex_rgb(&kit.palette.rule_hex);
     let accent = hex_rgb(&kit.palette.accent_hex);
+    let reg_slot = if use_heading_family {
+        PdfFontSlot::HeadingRegular
+    } else {
+        PdfFontSlot::BodyRegular
+    };
+    let bold_slot = if use_heading_family {
+        PdfFontSlot::HeadingBold
+    } else {
+        PdfFontSlot::BodyBold
+    };
 
     for run in &line.runs {
         let w = sub_to_pt(run.width_sub);
         match run.style {
             RunStyle::Code => {
                 let sz = sub_to_pt(kit.scale.mono_size_sub);
+                let ph = sz + 4.5;
                 content.set_fill_rgb(surf.0, surf.1, surf.2);
-                content.rect(x, y - 2.5, w, sz + 4.5).fill_nonzero();
+                emit_rounded_rect_path(content, x, y - 2.5, w, ph, 2.5);
+                content.fill_nonzero();
+                content.set_stroke_rgb(rule.0, rule.1, rule.2);
+                content.set_line_width(0.4);
+                emit_rounded_rect_path(content, x, y - 2.5, w, ph, 2.5);
+                content.stroke();
                 draw_text(
                     content,
                     PdfFontSlot::Mono,
                     sz,
-                    x + 2.5,
+                    x + 3.0,
                     y,
                     ink,
                     &enc.encode(PdfFontSlot::Mono, &run.text),
@@ -312,43 +279,55 @@ pub(crate) fn draw_placed_line(
             }
             RunStyle::Badge => {
                 let sz = sub_to_pt(kit.scale.caption_size_sub);
+                let ph = sz + 4.5;
                 let role = run.role.as_deref().unwrap_or("slate");
-                let (wash, txt) = kit
+                let (wash, border, txt) = kit
                     .role(role)
-                    .map(|r| (hex_rgb(&r.wash_hex), hex_rgb(&r.text_hex)))
-                    .unwrap_or((surf, ink));
+                    .map(|r| {
+                        (
+                            hex_rgb(&r.wash_hex),
+                            hex_rgb(&r.border_hex),
+                            hex_rgb(&r.text_hex),
+                        )
+                    })
+                    .unwrap_or((surf, rule, ink));
                 content.set_fill_rgb(wash.0, wash.1, wash.2);
-                content.rect(x, y - 2.5, w, sz + 4.5).fill_nonzero();
+                emit_rounded_rect_path(content, x, y - 2.5, w, ph, ph * 0.5);
+                content.fill_nonzero();
+                content.set_stroke_rgb(border.0, border.1, border.2);
+                content.set_line_width(0.5);
+                emit_rounded_rect_path(content, x, y - 2.5, w, ph, ph * 0.5);
+                content.stroke();
                 draw_text(
                     content,
-                    PdfFontSlot::Regular,
+                    PdfFontSlot::HeadingBold,
                     sz,
-                    x + 5.0,
+                    x + 5.5,
                     y,
                     txt,
-                    &enc.encode(PdfFontSlot::Regular, &run.text),
+                    &enc.encode(PdfFontSlot::HeadingBold, &run.text),
                 );
             }
             RunStyle::Italic => {
                 draw_text(
                     content,
-                    PdfFontSlot::Italic,
+                    PdfFontSlot::BodyItalic,
                     base_size,
                     x,
                     y,
                     ink,
-                    &enc.encode(PdfFontSlot::Italic, &run.text),
+                    &enc.encode(PdfFontSlot::BodyItalic, &run.text),
                 );
             }
             RunStyle::Link => {
                 draw_text(
                     content,
-                    PdfFontSlot::Regular,
+                    reg_slot,
                     base_size,
                     x,
                     y,
                     accent,
-                    &enc.encode(PdfFontSlot::Regular, &run.text),
+                    &enc.encode(reg_slot, &run.text),
                 );
             }
             RunStyle::Math => {
@@ -362,15 +341,26 @@ pub(crate) fn draw_placed_line(
                     &enc.encode(PdfFontSlot::Mono, &run.text),
                 );
             }
-            RunStyle::Bold | RunStyle::Regular => {
+            RunStyle::Bold => {
                 draw_text(
                     content,
-                    PdfFontSlot::Regular,
+                    bold_slot,
                     base_size,
                     x,
                     y,
                     ink,
-                    &enc.encode(PdfFontSlot::Regular, &run.text),
+                    &enc.encode(bold_slot, &run.text),
+                );
+            }
+            RunStyle::Regular => {
+                draw_text(
+                    content,
+                    reg_slot,
+                    base_size,
+                    x,
+                    y,
+                    ink,
+                    &enc.encode(reg_slot, &run.text),
                 );
             }
         }

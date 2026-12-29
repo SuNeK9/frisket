@@ -187,7 +187,14 @@ fn draw_rounded_rect(
     }
 }
 
-fn emit_rounded_rect_path(content: &mut Content, x: f32, y: f32, w: f32, h: f32, r: f32) {
+pub(crate) fn emit_rounded_rect_path(
+    content: &mut Content,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    r: f32,
+) {
     if r <= 0.1 {
         content.rect(x, y, w, h);
         return;
