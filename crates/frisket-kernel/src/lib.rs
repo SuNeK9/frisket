@@ -14,6 +14,7 @@
 #![forbid(unsafe_code)]
 
 pub mod sema;
+pub mod slide;
 pub mod syntax;
 pub mod typeset;
 
@@ -207,5 +208,41 @@ mod tests {
         assert!(line_fits_measure(pt_to_sub(460), pt_to_sub(468)));
         assert!(dpi_ok(960, i64::from(pt_to_sub(468)), 144));
         assert!(!dpi_ok(600, i64::from(pt_to_sub(450)), 144));
+    }
+
+    #[test]
+    fn slide_rules() {
+        use crate::slide::{
+            SLIDE_TEXT_BODY, SLIDE_TEXT_CAPTION, SLIDE_TEXT_CARD, optical_slack_2_3_ok,
+            optical_slack_top, slide_rects_disjoint, slide_slot_fits, slide_type_size_ok,
+        };
+        let s1 = Rect {
+            x0: pt_to_sub(36),
+            y0: pt_to_sub(90),
+            x1: pt_to_sub(348),
+            y1: pt_to_sub(360),
+        };
+        let s2 = Rect {
+            x0: pt_to_sub(372),
+            y0: pt_to_sub(90),
+            x1: pt_to_sub(684),
+            y1: pt_to_sub(360),
+        };
+        assert!(slide_slot_fits(pt_to_sub(300), pt_to_sub(240), s1));
+        assert!(!slide_slot_fits(pt_to_sub(300), pt_to_sub(280), s1));
+        assert!(slide_rects_disjoint(s1, s2, pt_to_sub(24)));
+        assert!(!slide_rects_disjoint(s1, s2, pt_to_sub(25)));
+        assert!(slide_type_size_ok(SLIDE_TEXT_BODY, pt_to_sub(14)));
+        assert!(!slide_type_size_ok(SLIDE_TEXT_BODY, pt_to_sub(12)));
+        assert!(slide_type_size_ok(SLIDE_TEXT_CARD, pt_to_sub(12)));
+        assert!(slide_type_size_ok(SLIDE_TEXT_CAPTION, pt_to_sub(11)));
+        let top = optical_slack_top(pt_to_sub(50));
+        assert_eq!(top, pt_to_sub(20));
+        assert!(optical_slack_2_3_ok(pt_to_sub(50), top, pt_to_sub(30)));
+        assert!(!optical_slack_2_3_ok(
+            pt_to_sub(50),
+            pt_to_sub(25),
+            pt_to_sub(25)
+        ));
     }
 }

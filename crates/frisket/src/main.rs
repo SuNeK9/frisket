@@ -7,9 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use frisket_engine::{
-    GUIDE, GUIDE_SLIDES, HARD_MAX_ROUNDS, check_against_before, check_source_with_assets,
-    collect_asset_paths, fix_source, format_source, render_source_html_with_assets,
-    render_source_html_workbench, render_source_pdf_with_assets,
+    GUIDE, GUIDE_SLIDES, HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets,
+    check_source_with_assets, collect_asset_paths, fix_source, format_source, is_deck_source,
+    render_deck_html_with_assets, render_deck_pdf_with_assets, render_deck_pptx_with_assets,
+    render_source_html_with_assets, render_source_html_workbench, render_source_pdf_with_assets,
 };
 use frisket_model::diag::Report;
 use frisket_model::layout::AssetMap;
@@ -114,6 +115,9 @@ fn cmd_check(args: &[String]) -> ExitCode {
             }
         };
         check_against_before(bp, &before_src, &src, &assets)
+    } else if is_deck_source(&src) {
+        let (_, r) = check_deck_with_assets(&src, &assets);
+        (None, r)
     } else {
         check_source_with_assets(&src, &assets)
     };
@@ -213,13 +217,24 @@ fn cmd_render(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let is_pdf = out_path
+    let ext = out_path
         .extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let deck_mode = is_deck_source(&src);
 
-    let (bytes_opt, report) = if is_pdf {
-        render_source_pdf_with_assets(&src, &assets)
+    let (bytes_opt, report) = if ext == "pptx" {
+        render_deck_pptx_with_assets(&src, &assets)
+    } else if ext == "pdf" {
+        if deck_mode {
+            render_deck_pdf_with_assets(&src, &assets)
+        } else {
+            render_source_pdf_with_assets(&src, &assets)
+        }
+    } else if deck_mode {
+        let (h, r) = render_deck_html_with_assets(&src, &assets);
+        (h.map(String::into_bytes), r)
     } else if let Some(bp) = before_path {
         let (before_src, _) = match read_doc_and_assets(bp) {
             Ok(pair) => pair,
@@ -295,5 +310,5 @@ fn print_usage() {
     println!("  frisket check <file.md> [--before <old.md>] [--format json|text]");
     println!("  frisket fix <file.md> [--in-place] [--format json|text]");
     println!("  frisket fmt <file.md> [--check]");
-    println!("  frisket render <file.md> -o <out.pdf|out.html> [--before <old.md>]");
+    println!("  frisket render <file.md> -o <out.pdf|out.pptx|out.html> [--before <old.md>]");
 }

@@ -10,6 +10,7 @@ members = [
     "crates/frisket-layout",
     "crates/frisket-diff",
     "crates/frisket-export-pdf",
+    "crates/frisket-export-pptx",
     "crates/frisket-export-gdocs",
     "crates/frisket-export-html",
     "crates/frisket-engine",
@@ -38,6 +39,7 @@ frisket-kit = { path = "crates/frisket-kit" }
 frisket-layout = { path = "crates/frisket-layout" }
 frisket-diff = { path = "crates/frisket-diff" }
 frisket-export-pdf = { path = "crates/frisket-export-pdf" }
+frisket-export-pptx = { path = "crates/frisket-export-pptx" }
 frisket-export-gdocs = { path = "crates/frisket-export-gdocs" }
 frisket-export-html = { path = "crates/frisket-export-html" }
 frisket-engine = { path = "crates/frisket-engine" }

@@ -37,6 +37,12 @@ fn fmt_frontmatter(fm: &frisket_model::ast::Frontmatter, out: &mut String) {
     if let Some(kind) = &fm.kind {
         out.push_str(&format!("kind = {}\n", quote_str(kind)));
     }
+    if let Some(theme) = &fm.theme {
+        out.push_str(&format!("theme = {}\n", quote_str(theme)));
+    }
+    if let Some(slide_size) = &fm.slide_size {
+        out.push_str(&format!("slide_size = {}\n", quote_str(slide_size)));
+    }
     if !fm.meta.is_empty() {
         out.push_str("\n[meta]\n");
         for (k, v) in &fm.meta {
@@ -145,6 +151,11 @@ fn fmt_container(
         ContainerKind::Proof => "proof",
         ContainerKind::Decision => "decision",
         ContainerKind::FigureGrid => "figure-grid",
+        ContainerKind::Slide => "slide",
+        ContainerKind::Slot => "slot",
+        ContainerKind::Card => "card",
+        ContainerKind::CardGrid => "card-grid",
+        ContainerKind::Notes => "notes",
     };
     out.push_str(&format!("::: {k}"));
     if let Some(id_str) = id {

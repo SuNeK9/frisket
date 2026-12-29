@@ -119,6 +119,7 @@ dependencies = [
  "frisket-export-gdocs",
  "frisket-export-html",
  "frisket-export-pdf",
+ "frisket-export-pptx",
  "frisket-kernel",
  "frisket-kit",
  "frisket-layout",
@@ -161,6 +162,15 @@ dependencies = [
  "tympan-kernel",
  "tympan-model",
  "tympan-text",
+]
+
+[[package]]
+name = "frisket-export-pptx"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "frisket-kernel",
+ "frisket-model",
 ]
 
 [[package]]

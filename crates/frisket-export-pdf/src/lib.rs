@@ -4,6 +4,7 @@
 
 mod draw;
 mod draw_blocks;
+mod draw_deck;
 mod draw_tympan;
 mod fonts;
 mod images;
@@ -13,6 +14,7 @@ use std::collections::BTreeMap;
 use frisket_model::layout::{AssetMap, PlacedDoc, PlacedKind};
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect as PdfRect, Ref, TextStr};
 
+pub use draw_deck::render_deck_pdf;
 pub use draw_tympan::TympanVector;
 pub use fonts::PdfFonts;
 

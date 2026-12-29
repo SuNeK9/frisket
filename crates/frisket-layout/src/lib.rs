@@ -6,6 +6,9 @@
 pub mod assets;
 pub mod balanced;
 mod blocks;
+pub mod deck;
+mod deck_cards;
+mod deck_slots;
 pub mod knuth_plass;
 pub mod measure;
 pub mod microtype;
@@ -20,6 +23,8 @@ use frisket_model::ast::Document;
 use frisket_model::diag::{Diagnostic, ReadingPage, Severity};
 use frisket_model::layout::{AssetMap, KitSpec, PlacedBlock, PlacedDoc, PlacedKind};
 use frisket_model::span::BoxRect;
+
+pub use deck::layout_deck;
 
 use crate::blocks::{Counters, measure_block};
 use crate::measure::{FontBundle, Measurer};

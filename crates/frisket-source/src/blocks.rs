@@ -168,6 +168,11 @@ fn container_kind(s: &str) -> Option<ContainerKind> {
         "proof" => Some(ContainerKind::Proof),
         "decision" => Some(ContainerKind::Decision),
         "figure-grid" => Some(ContainerKind::FigureGrid),
+        "slide" => Some(ContainerKind::Slide),
+        "slot" => Some(ContainerKind::Slot),
+        "card" => Some(ContainerKind::Card),
+        "card-grid" => Some(ContainerKind::CardGrid),
+        "notes" => Some(ContainerKind::Notes),
         _ => None,
     }
 }

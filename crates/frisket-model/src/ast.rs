@@ -26,6 +26,10 @@ pub struct Frontmatter {
     pub kit: String,
     pub page: PageSize,
     pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slide_size: Option<String>,
     pub meta: BTreeMap<String, String>,
 }
 
@@ -47,6 +51,11 @@ pub enum ContainerKind {
     Proof,
     Decision,
     FigureGrid,
+    Slide,
+    Slot,
+    Card,
+    CardGrid,
+    Notes,
 }
 
 /// Leaf directive kinds.

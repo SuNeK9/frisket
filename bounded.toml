@@ -27,6 +27,12 @@ passes = ["EveryValidDocLowersToValidKix"]
 probes = ["NonVacuousMultiBlockLowering"]
 violates = ["MutantAdjacentTablesAllowed", "MutantEmptyTableCellAllowed"]
 
+[alloy.SlideGridAlgebra]
+file = "spec/SlideGridAlgebra.als"
+passes = ["PeerHarmonizationSoundAndIdempotent"]
+probes = ["NonVacuousPeerRowHarmonization"]
+violates = ["MutantShrinkBelowMin", "MutantRaggedPeerRow"]
+
 # ---- TLA+ / TLC temporal protocol models ----
 
 [tla.LiveDocSync]

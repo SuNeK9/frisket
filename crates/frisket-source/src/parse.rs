@@ -28,6 +28,8 @@ struct RawFrontmatter {
     kit: Option<String>,
     page: Option<PageSize>,
     kind: Option<String>,
+    theme: Option<String>,
+    slide_size: Option<String>,
     #[serde(default)]
     meta: BTreeMap<String, String>,
 }
@@ -136,6 +138,8 @@ fn parse_frontmatter(
             kit: raw.kit.unwrap_or_else(|| "frisket".to_owned()),
             page: raw.page.unwrap_or_default(),
             kind: raw.kind,
+            theme: raw.theme,
+            slide_size: raw.slide_size,
             meta: raw.meta,
         }),
         Err(e) => {

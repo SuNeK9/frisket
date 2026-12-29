@@ -2,7 +2,11 @@
 
 #![forbid(unsafe_code)]
 
+mod deck_kit;
+
 use std::collections::BTreeMap;
+
+pub use deck_kit::resolve_deck_kit;
 
 use frisket_kernel::{SUB_PER_PT, mm_to_sub, pt_to_sub};
 use frisket_model::ast::PageSize;

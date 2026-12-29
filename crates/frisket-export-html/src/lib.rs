@@ -3,8 +3,11 @@
 #![forbid(unsafe_code)]
 
 mod base64;
+mod deck;
 
 use std::collections::BTreeMap;
+
+pub use deck::render_deck_html;
 
 use frisket_kernel::SUB_PER_PT;
 use frisket_model::ast::TableAlign;

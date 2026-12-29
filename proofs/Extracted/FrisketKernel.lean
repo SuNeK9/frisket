@@ -21,67 +21,67 @@ set_option maxRecDepth 2048
 namespace frisket_kernel
 
 /-- [frisket_kernel::SUB_PER_INCH]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 21:0-21:40
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 22:0-22:40
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_INCH : Std.I32 := 3657600#i32
 
 /-- [frisket_kernel::SUB_PER_MM]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 24:0-24:36
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 25:0-25:36
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_MM : Std.I32 := 144000#i32
 
 /-- [frisket_kernel::SUB_PER_PT]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 27:0-27:35
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 28:0-28:35
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_PT : Std.I32 := 50800#i32
 
 /-- [frisket_kernel::SUB_PER_SCENE]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 30:0-30:38
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 31:0-31:38
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_SCENE : Std.I32 := 38100#i32
 
 /-- [frisket_kernel::SUB_PER_TWIP]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 33:0-33:36
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 34:0-34:36
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_TWIP : Std.I32 := 2540#i32
 
 /-- [frisket_kernel::SUB_PER_EMU]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 36:0-36:31
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 37:0-37:31
     Visibility: public -/
 @[global_simps, irreducible] def SUB_PER_EMU : Std.I32 := 4#i32
 
 /-- [frisket_kernel::COORD_LIMIT]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 39:0-39:41
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 40:0-40:41
     Visibility: public -/
 @[global_simps, irreducible] def COORD_LIMIT : Std.I32 := 536870912#i32
 
 /-- [frisket_kernel::MAX_PT]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 42:0-42:31
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 43:0-43:31
     Visibility: public -/
 @[global_simps, irreducible] def MAX_PT : Std.I32 := 42273#i32
 
 /-- [frisket_kernel::MAX_SCENE]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 45:0-45:34
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 46:0-46:34
     Visibility: public -/
 @[global_simps, irreducible] def MAX_SCENE : Std.I32 := 56364#i32
 
 /-- [frisket_kernel::MAX_TWIP]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 48:0-48:34
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 49:0-49:34
     Visibility: public -/
 @[global_simps, irreducible] def MAX_TWIP : Std.I32 := 845466#i32
 
 /-- [frisket_kernel::MAX_MM]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 51:0-51:31
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 52:0-52:31
     Visibility: public -/
 @[global_simps, irreducible] def MAX_MM : Std.I32 := 14913#i32
 
 /-- [frisket_kernel::MAX_EMU]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 54:0-54:37
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 55:0-55:37
     Visibility: public -/
 @[global_simps, irreducible] def MAX_EMU : Std.I32 := 536870911#i32
 
 /-- [frisket_kernel::pt_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 58:0-66:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 59:0-67:1
     Visibility: public -/
 def pt_to_sub (pt : Std.I32) : Result Std.I32 := do
   if pt > MAX_PT
@@ -93,7 +93,7 @@ def pt_to_sub (pt : Std.I32) : Result Std.I32 := do
     else pt * SUB_PER_PT
 
 /-- [frisket_kernel::scene_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 70:0-78:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 71:0-79:1
     Visibility: public -/
 def scene_to_sub (units : Std.I32) : Result Std.I32 := do
   if units > MAX_SCENE
@@ -105,7 +105,7 @@ def scene_to_sub (units : Std.I32) : Result Std.I32 := do
     else units * SUB_PER_SCENE
 
 /-- [frisket_kernel::twip_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 82:0-90:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 83:0-91:1
     Visibility: public -/
 def twip_to_sub (twips : Std.I32) : Result Std.I32 := do
   if twips > MAX_TWIP
@@ -117,7 +117,7 @@ def twip_to_sub (twips : Std.I32) : Result Std.I32 := do
     else twips * SUB_PER_TWIP
 
 /-- [frisket_kernel::mm_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 94:0-102:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 95:0-103:1
     Visibility: public -/
 def mm_to_sub (mm : Std.I32) : Result Std.I32 := do
   if mm > MAX_MM
@@ -129,7 +129,7 @@ def mm_to_sub (mm : Std.I32) : Result Std.I32 := do
     else mm * SUB_PER_MM
 
 /-- [frisket_kernel::emu_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 106:0-114:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 107:0-115:1
     Visibility: public -/
 def emu_to_sub (emu : Std.I32) : Result Std.I32 := do
   if emu > MAX_EMU
@@ -276,6 +276,188 @@ def sema.containment_ok (parent : Std.U8) (child : Std.U8) : Result Bool := do
             else ok (child = sema.BLOCK_CODE_OR_MATH)
         else ok false
 
+/-- [frisket_kernel::slide::SLIDE_MIN_BODY_SUB]
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 14:0-14:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def slide.SLIDE_MIN_BODY_SUB : Std.I32 := 685800#i32
+
+/-- [frisket_kernel::slide::SLIDE_MIN_CARD_SUB]
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 17:0-17:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def slide.SLIDE_MIN_CARD_SUB : Std.I32 := 609600#i32
+
+/-- [frisket_kernel::slide::SLIDE_MIN_CAPTION_SUB]
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 20:0-20:47
+    Visibility: public -/
+@[global_simps, irreducible]
+def slide.SLIDE_MIN_CAPTION_SUB : Std.I32 := 533400#i32
+
+/-- [frisket_kernel::slide::SLIDE_TEXT_BODY]
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 23:0-23:34
+    Visibility: public -/
+@[global_simps, irreducible] def slide.SLIDE_TEXT_BODY : Std.U8 := 0#u8
+
+/-- [frisket_kernel::slide::SLIDE_TEXT_CARD]
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 26:0-26:34
+    Visibility: public -/
+@[global_simps, irreducible] def slide.SLIDE_TEXT_CARD : Std.U8 := 1#u8
+
+/-- [frisket_kernel::slide::SLIDE_TEXT_CAPTION]
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 29:0-29:37
+    Visibility: public -/
+@[global_simps, irreducible] def slide.SLIDE_TEXT_CAPTION : Std.U8 := 2#u8
+
+/-- [frisket_kernel::slide::MAX_GUTTER_SUB]
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 32:0-32:51
+    Visibility: public -/
+@[global_simps, irreducible] def slide.MAX_GUTTER_SUB : Std.I32 := COORD_LIMIT
+
+/-- [frisket_kernel::typeset::coord_in_range]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 22:0-26:1
+    Visibility: public -/
+def typeset.coord_in_range (v : Std.I32) : Result Bool := do
+  let i ← -. COORD_LIMIT
+  if v >= i
+  then ok (v <= COORD_LIMIT)
+  else ok false
+
+/-- [frisket_kernel::typeset::Rect]
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 9:0-18:1
+    Visibility: public -/
+structure typeset.Rect where
+  x0 : Std.I32
+  y0 : Std.I32
+  x1 : Std.I32
+  y1 : Std.I32
+
+/-- [frisket_kernel::typeset::rect_ordered]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 30:0-37:1
+    Visibility: public -/
+def typeset.rect_ordered (r : typeset.Rect) : Result Bool := do
+  let b ← typeset.coord_in_range r.x0
+  if b
+  then
+    let b1 ← typeset.coord_in_range r.y0
+    if b1
+    then
+      let b2 ← typeset.coord_in_range r.x1
+      if b2
+      then
+        let b3 ← typeset.coord_in_range r.y1
+        if b3
+        then if r.x0 <= r.x1
+             then ok (r.y0 <= r.y1)
+             else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [frisket_kernel::slide::slide_slot_fits]:
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 36:0-52:1
+    Visibility: public -/
+def slide.slide_slot_fits
+  (content_w : Std.I32) (content_h : Std.I32) (slot : typeset.Rect) :
+  Result Bool
+  := do
+  let b ← typeset.rect_ordered slot
+  if b
+  then
+    if content_w < 0#i32
+    then ok false
+    else
+      if content_h < 0#i32
+      then ok false
+      else
+        let slot_w ← slot.x1 - slot.x0
+        let slot_h ← slot.y1 - slot.y0
+        if content_w > slot_w
+        then ok false
+        else ok (content_h <= slot_h)
+  else ok false
+
+/-- [frisket_kernel::slide::slide_rects_disjoint]:
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 56:0-79:1
+    Visibility: public -/
+def slide.slide_rects_disjoint
+  (a : typeset.Rect) (b : typeset.Rect) (gutter : Std.I32) : Result Bool := do
+  let b1 ← typeset.rect_ordered a
+  if b1
+  then
+    let b2 ← typeset.rect_ordered b
+    if b2
+    then
+      if gutter < 0#i32
+      then ok false
+      else
+        if gutter > slide.MAX_GUTTER_SUB
+        then ok false
+        else
+          let i ← a.x1 + gutter
+          if i <= b.x0
+          then ok true
+          else
+            let i1 ← b.x1 + gutter
+            if i1 <= a.x0
+            then ok true
+            else
+              let i2 ← a.y1 + gutter
+              if i2 <= b.y0
+              then ok true
+              else let i3 ← b.y1 + gutter
+                   ok (i3 <= a.y0)
+    else ok false
+  else ok false
+
+/-- [frisket_kernel::slide::slide_type_size_ok]:
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 83:0-93:1
+    Visibility: public -/
+def slide.slide_type_size_ok
+  (kind : Std.U8) (size_sub : Std.I32) : Result Bool := do
+  if kind = slide.SLIDE_TEXT_BODY
+  then ok (size_sub >= slide.SLIDE_MIN_BODY_SUB)
+  else
+    if kind = slide.SLIDE_TEXT_CARD
+    then ok (size_sub >= slide.SLIDE_MIN_CARD_SUB)
+    else
+      if kind = slide.SLIDE_TEXT_CAPTION
+      then ok (size_sub >= slide.SLIDE_MIN_CAPTION_SUB)
+      else ok false
+
+/-- [frisket_kernel::slide::optical_slack_top]:
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 100:0-108:1
+    Visibility: public -/
+def slide.optical_slack_top (slack : Std.I32) : Result Std.I32 := do
+  if slack <= 0#i32
+  then ok 0#i32
+  else
+    let q ← slack / 5#i32
+    let r ← slack % 5#i32
+    let extra ← if r >= 3#i32
+                  then ok 1#i32
+                  else ok 0#i32
+    let i ← q + q
+    i + extra
+
+/-- [frisket_kernel::slide::optical_slack_2_3_ok]:
+    Source: 'crates/frisket-kernel/src/slide.rs', lines 112:0-125:1
+    Visibility: public -/
+def slide.optical_slack_2_3_ok
+  (slack : Std.I32) (top : Std.I32) (bottom : Std.I32) : Result Bool := do
+  if slack < 0#i32
+  then ok false
+  else
+    let want_top ← slide.optical_slack_top slack
+    if top != want_top
+    then ok false
+    else
+      let want_bottom ← slack - want_top
+      if bottom != want_bottom
+      then ok false
+      else ok (top <= bottom)
+
 /-- [frisket_kernel::syntax::ByteSpan]
     Source: 'crates/frisket-kernel/src/syntax.rs', lines 5:0-10:1
     Visibility: public -/
@@ -403,15 +585,6 @@ def syntax.spans_ordered
   (spans : Slice syntax.ByteSpan) (len : Std.U32) : Result Bool := do
   syntax.spans_ordered_loop spans len 0#usize 0#u32
 
-/-- [frisket_kernel::typeset::Rect]
-    Source: 'crates/frisket-kernel/src/typeset.rs', lines 9:0-18:1
-    Visibility: public -/
-structure typeset.Rect where
-  x0 : Std.I32
-  y0 : Std.I32
-  x1 : Std.I32
-  y1 : Std.I32
-
 /-- [frisket_kernel::typeset::{impl core::clone::Clone for frisket_kernel::typeset::Rect}::clone]:
     Source: 'crates/frisket-kernel/src/typeset.rs', lines 8:9-8:14
     Visibility: public -/
@@ -476,38 +649,6 @@ def typeset.Rect.Insts.CoreCmpEq : core.cmp.Eq typeset.Rect := {
   partialEqInst := typeset.Rect.Insts.CoreCmpPartialEqRect
   assert_fields_are_eq := typeset.Rect.Insts.CoreCmpEq.assert_fields_are_eq
 }
-
-/-- [frisket_kernel::typeset::coord_in_range]:
-    Source: 'crates/frisket-kernel/src/typeset.rs', lines 22:0-26:1
-    Visibility: public -/
-def typeset.coord_in_range (v : Std.I32) : Result Bool := do
-  let i ← -. COORD_LIMIT
-  if v >= i
-  then ok (v <= COORD_LIMIT)
-  else ok false
-
-/-- [frisket_kernel::typeset::rect_ordered]:
-    Source: 'crates/frisket-kernel/src/typeset.rs', lines 30:0-37:1
-    Visibility: public -/
-def typeset.rect_ordered (r : typeset.Rect) : Result Bool := do
-  let b ← typeset.coord_in_range r.x0
-  if b
-  then
-    let b1 ← typeset.coord_in_range r.y0
-    if b1
-    then
-      let b2 ← typeset.coord_in_range r.x1
-      if b2
-      then
-        let b3 ← typeset.coord_in_range r.y1
-        if b3
-        then if r.x0 <= r.x1
-             then ok (r.y0 <= r.y1)
-             else ok false
-        else ok false
-      else ok false
-    else ok false
-  else ok false
 
 /-- [frisket_kernel::typeset::rect_in_bounds]:
     Source: 'crates/frisket-kernel/src/typeset.rs', lines 41:0-48:1

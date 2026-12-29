@@ -4,3 +4,4 @@ import TautenMachine.Machine
 import TautenMachine.Total
 import TautenMachine.Calibrate
 import Proofs.Kernel
+import Proofs.Slide

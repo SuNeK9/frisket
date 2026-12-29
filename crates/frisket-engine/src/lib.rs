@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod before;
+pub mod deck_pipe;
 pub mod fix;
 mod tympan_bridge;
 
@@ -23,6 +24,10 @@ use frisket_model::span::Span;
 use frisket_source::{check_semantics, fmt_document, parse_document};
 
 pub use before::{changed_block_indices, check_against_before};
+pub use deck_pipe::{
+    check_deck_with_assets, is_deck_source, render_deck_html_with_assets,
+    render_deck_pdf_with_assets, render_deck_pptx_with_assets,
+};
 pub use fix::{HARD_MAX_ROUNDS, fix_source};
 
 /// Compiled-in one-page authoring manual (`frisket guide`), self-tested in unit tests.
@@ -84,7 +89,7 @@ and exports both native 16:9 vector PDFs and editable `.pptx` decks for Google S
 - Templates: `title`, `section`, `statement`, `split`, `three-card`, `grid-2x2`, `table`, `figure`
 ";
 
-fn layout_fonts_for(kit: &KitSpec) -> FontBundle<'static> {
+pub(crate) fn layout_fonts_for(kit: &KitSpec) -> FontBundle<'static> {
     if kit.fonts.body == "Source Serif 4" {
         FontBundle {
             regular: SOURCE_SERIF_REGULAR_TTF,
@@ -100,7 +105,7 @@ fn layout_fonts_for(kit: &KitSpec) -> FontBundle<'static> {
     }
 }
 
-fn pdf_fonts_for(kit: &KitSpec) -> PdfFonts<'static> {
+pub(crate) fn pdf_fonts_for(kit: &KitSpec) -> PdfFonts<'static> {
     if kit.fonts.body == "Source Serif 4" {
         PdfFonts {
             regular: SOURCE_SERIF_REGULAR_TTF,

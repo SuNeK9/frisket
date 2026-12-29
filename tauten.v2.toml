@@ -40,6 +40,11 @@ match = ["frisket_export_pdf"]
 effects = []
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
+[components.frisket_export_pptx]
+match = ["frisket_export_pptx"]
+effects = []
+allowed_deps = ["frisket_model", "frisket_kernel"]
+
 [components.frisket_export_gdocs]
 match = ["frisket_export_gdocs"]
 effects = []
@@ -61,6 +66,7 @@ allowed_deps = [
   "frisket_layout",
   "frisket_diff",
   "frisket_export_pdf",
+  "frisket_export_pptx",
   "frisket_export_gdocs",
   "frisket_export_html",
 ]

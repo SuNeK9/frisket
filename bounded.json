@@ -33,13 +33,47 @@
       },
       "file": "spec/DocLowering.als",
       "solver": "sat4j"
+    },
+    "SlideGridAlgebra": {
+      "commands": {
+        "MutantRaggedPeerRow": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MutantShrinkBelowMin": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "NonVacuousPeerRowHarmonization": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "PeerHarmonizationSoundAndIdempotent": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        }
+      },
+      "file": "spec/SlideGridAlgebra.als",
+      "solver": "sat4j"
     }
   },
   "failures": 0,
   "format": "tympan-bounded/1",
   "image": "tympan-bounded:v1",
   "inputs": {
-    "bounded.toml": "f29a7f4768980dd2cd1e4e1254841f9ad50402df687ea16f7aeff4ae99c78d26",
+    "bounded.toml": "82afca44de33589839cc804146efc4699d70b54dead0fd4dd9dcd07c6f6413cd",
     "scripts/bounded": "ddb8537878e25c6254fcf2f4fae7eb8f9f9798d6ade72ce1e18afc1dab308931",
     "spec/DocFixLoop.cfg": "365b054171b12d273daed884563f522857169e256a8cdadf0df7b596a5341bdf",
     "spec/DocFixLoop.mutant-AcceptWorse.cfg": "daaa726c71524f90bec3bc162fc07e5ab006b25ca61062c637ec64b3b53d19d4",
@@ -53,7 +87,8 @@
     "spec/LiveDocSync.mutant-NonIdempotentImage.cfg": "3a90bba192e0d25b695be8f31111aabf851874b43474f6f1c85ee669bb385234",
     "spec/LiveDocSync.mutant-SkipBaseRevCheck.cfg": "dfd806ca34e6d759ee9aa3f1bfdd0dc27238a8545e0bb5ee2d9ae696d0151e03",
     "spec/LiveDocSync.probe-CleanApply.cfg": "97be849d6bd0515c28f5610b2153888623b2e451626ccfdd3c82a0c900b6482d",
-    "spec/LiveDocSync.tla": "75543744fe1056556280735a6fdc94e53a460b1646cd669d223a6ba43b4e24e5"
+    "spec/LiveDocSync.tla": "75543744fe1056556280735a6fdc94e53a460b1646cd669d223a6ba43b4e24e5",
+    "spec/SlideGridAlgebra.als": "fb7a6c88716696c18d5db6b1b8789cfd606b9e0b337a27063daa85a11c518b18"
   },
   "status": "verified",
   "tla": {

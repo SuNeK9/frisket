@@ -103,7 +103,24 @@ fn collect_and_check_blocks(
                     };
                     register_id(ns, id_str, block.span, declared, diags);
                 }
-                collect_and_check_blocks(children, child_role, prev_heading, declared, diags);
+                if matches!(
+                    kind,
+                    ContainerKind::Slide
+                        | ContainerKind::Slot
+                        | ContainerKind::Card
+                        | ContainerKind::CardGrid
+                ) {
+                    let mut local_heading = 0u8;
+                    collect_and_check_blocks(
+                        children,
+                        BLOCK_DOCUMENT,
+                        &mut local_heading,
+                        declared,
+                        diags,
+                    );
+                } else {
+                    collect_and_check_blocks(children, child_role, prev_heading, declared, diags);
+                }
             }
             BlockKind::Leaf {
                 kind,
