@@ -1,0 +1,24 @@
+#!/bin/sh
+# The local gate for Frisket: everything that must pass before landing on main.
+set -eu
+cd "$(dirname "$0")/.."
+export CARGO_NET_OFFLINE=true
+
+step() { printf '\n== %s\n' "$*"; }
+
+step "dependency policy (offline)"; cargo deny --offline check
+step "fmt";                         cargo fmt --all -- --check
+step "clippy";                      cargo clippy --workspace --all-targets --locked -- -D warnings
+step "tests";                       cargo test --workspace --locked
+step "tauten 2.0 check and unsafe audit"
+scripts/tauten-check check
+scripts/tauten-check audit
+step "proof record (fresh and proved)"; scripts/proofs check
+step "bounded specs (Alloy 6 + TLA+ fresh and calibrated)"
+scripts/bounded check --self-test
+scripts/bounded check
+step "stage crates stay independent"; python3 scripts/check_star.py
+step "process files"
+python3 scripts/rfc_frontmatter.py --self-test
+python3 scripts/rfc_frontmatter.py
+printf '\nGATE OK\n'

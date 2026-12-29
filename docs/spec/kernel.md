@@ -1,0 +1,15 @@
+# Kernel Statement of Record
+
+`frisket-kernel` is `no_std`, integer-only, zero-dependency Rust translated directly to Lean 4 via
+Charon + Aeneas (`scripts/proofs`). Every unit is an exact integer multiple of `1/92,160 in`
+(`1 pt = 1,280`, `1 Tympan scene unit / CSS px = 960`, `1 OOXML twip = 64`).
+
+## Layer boundary
+
+| Layer | Guarantee | Mechanism |
+|---|---|---|
+| **Proved (Lean 4)** | Byte-span partition & nesting (`syntax`), regular-tree & heading-step & typed-`@ref` soundness (`sema`), page margin bounds, block/line disjointness, table column fit, pagination (`keep_with_next`, `keep_together`, widow/orphan bounds, repeated headers), figure `960`-unit parity (`typeset`), UTF-16 `batchUpdate` replay equivalence, protected-newline safety, comment-anchor non-annihilation (`patch`) | Charon + Aeneas over `crates/frisket-kernel` + `proofs/Audit.lean` (3 std axioms only) + `proofs/Calibrate.lean` |
+| **Model-Checked (Alloy 6 & TLC)** | Multi-backend AST lowering invariants (`DocLowering.als`), anchor alignment (`AnchorAlignment.als`), concurrent reviewer + agent sync & crash-retry idempotency (`LiveDocSync.tla`), fix-loop termination (`DocFixLoop.tla`) | `scripts/bounded` (`bounded.toml`) with mandatory non-vacuity probes and >= 2 failing mutants per model |
+| **Enforced (Tauten 2.0)** | Pure library crates (`effects = []`), star dependency topology, locked persisted JSON wire schemas (`Report`, `PatchBundle`, `LiveSnapshot`) | `scripts/tauten-check` (`tauten.v2.toml`, `tauten-persisted.lock`) + `scripts/check_star.py` |
+| **Tested** | Canonical `parse(fmt(ast)) == Ok(ast)` round-trip, `harfrust`/`skrifa` ink containment, `4×` rasterized PDF pixel audit, HTML clipboard & Apps Script bundle conformance fixtures | `cargo test --workspace --locked` |
+| **Trusted** | `harfrust`/`skrifa` shaping, `pdf-writer`/`subsetter` stream encoding, Google Docs executing valid `batchUpdate`/`DocumentApp` ops per spec, PDF viewers, Lean/Aeneas/TLC/Alloy toolchains | Pinned versions (`Cargo.lock`, `deny.toml`, container SHA-256s) |

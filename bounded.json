@@ -1,0 +1,123 @@
+{
+  "alloy": {
+    "DocLowering": {
+      "commands": {
+        "EveryValidDocLowersToValidKix": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantAdjacentTablesAllowed": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantEmptyTableCellAllowed": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "NonVacuousMultiBlockLowering": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        }
+      },
+      "file": "spec/DocLowering.als",
+      "solver": "sat4j"
+    }
+  },
+  "failures": 0,
+  "format": "tympan-bounded/1",
+  "image": "tympan-bounded:v1",
+  "inputs": {
+    "bounded.toml": "47ebf565c98f50c792554c9e3e05c9399ddab76d0312dd49a4a3c004c67652ed",
+    "scripts/bounded": "ddb8537878e25c6254fcf2f4fae7eb8f9f9798d6ade72ce1e18afc1dab308931",
+    "spec/DocLowering.als": "2ffb3016100bdc6d242f46de404c7f5f8b478add8a70a5bde37125e745293c96",
+    "spec/Dockerfile.bounded": "35ff157f424aaa3e6a4847d9bf77e6b3bebcbb11ce09eb5f3ae20360f6a7934d",
+    "spec/LiveDocSync.cfg": "9ba16caaeebc4acbd8f43c57ff4d4b7b08079e81acc5fa2665505257b496b91a",
+    "spec/LiveDocSync.mutant-IgnoreCommentGuard.cfg": "e1724add252b6517a7ff1a6b8969e8da7f8419c2fb00b2543e467edf3b9d34dd",
+    "spec/LiveDocSync.mutant-NonIdempotentImage.cfg": "3a90bba192e0d25b695be8f31111aabf851874b43474f6f1c85ee669bb385234",
+    "spec/LiveDocSync.mutant-SkipBaseRevCheck.cfg": "dfd806ca34e6d759ee9aa3f1bfdd0dc27238a8545e0bb5ee2d9ae696d0151e03",
+    "spec/LiveDocSync.probe-CleanApply.cfg": "97be849d6bd0515c28f5610b2153888623b2e451626ccfdd3c82a0c900b6482d",
+    "spec/LiveDocSync.tla": "75543744fe1056556280735a6fdc94e53a460b1646cd669d223a6ba43b4e24e5"
+  },
+  "status": "verified",
+  "tla": {
+    "LiveDocSync": {
+      "file": "spec/LiveDocSync.tla",
+      "runs": {
+        "spec/LiveDocSync.cfg": {
+          "distinct_states": 36,
+          "exit_code": 0,
+          "kind": "pass",
+          "outcome": "OK",
+          "states_generated": 51,
+          "verdict": "ok"
+        },
+        "spec/LiveDocSync.mutant-IgnoreCommentGuard.cfg": {
+          "distinct_states": 12,
+          "exit_code": 12,
+          "expected_violated": "NoUnexcusedCommentLoss",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 12,
+          "verdict": "ok",
+          "violated": "NoUnexcusedCommentLoss"
+        },
+        "spec/LiveDocSync.mutant-NonIdempotentImage.cfg": {
+          "distinct_states": 28,
+          "exit_code": 12,
+          "expected_violated": "CrashRetryIdempotent",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 31,
+          "verdict": "ok",
+          "violated": "CrashRetryIdempotent"
+        },
+        "spec/LiveDocSync.mutant-SkipBaseRevCheck.cfg": {
+          "distinct_states": 16,
+          "exit_code": 12,
+          "expected_violated": "NoSilentHumanEditClobber",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 16,
+          "verdict": "ok",
+          "violated": "NoSilentHumanEditClobber"
+        },
+        "spec/LiveDocSync.probe-CleanApply.cfg": {
+          "distinct_states": 17,
+          "exit_code": 12,
+          "expected_violated": "NotCleanApplyReached",
+          "kind": "probe",
+          "outcome": "VIOLATED",
+          "states_generated": 17,
+          "verdict": "ok",
+          "violated": "NotCleanApplyReached"
+        }
+      }
+    }
+  },
+  "tools": {
+    "alloy": {
+      "jar": "/opt/alloy/org.alloytools.alloy.dist.jar",
+      "sha256": "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d",
+      "solver": "sat4j",
+      "version": "6.2.0"
+    },
+    "tlc": {
+      "jar": "/opt/tla/tla2tools.jar",
+      "sha256": "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88",
+      "version": "1.7.4",
+      "workers": 1
+    }
+  }
+}

@@ -1,0 +1,14 @@
+[package]
+name = "frisket-kernel"
+description = "Frisket's formally verified core: exact integer sub-units, syntax byte-span invariants, static semantics, and typeset/pagination verification. no_std, zero dependencies."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.charon]
+exclude = [
+    "{impl core::fmt::Debug for _}",
+]

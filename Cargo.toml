@@ -1,0 +1,45 @@
+# Frisket workspace. Crate map, effect budgets, and stage-crate boundaries are enforced by
+# tauten 2.0 (`tauten.v2.toml` + `scripts/tauten-check`) and `scripts/check_star.py`.
+[workspace]
+resolver = "3"
+members = [
+    "crates/frisket-kernel",
+    "crates/frisket-model",
+    "crates/frisket-source",
+    "crates/frisket-kit",
+    "crates/frisket-layout",
+    "crates/frisket-diff",
+    "crates/frisket-export-pdf",
+    "crates/frisket-export-gdocs",
+    "crates/frisket-export-html",
+    "crates/frisket-engine",
+    "crates/frisket",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+repository = "https://github.com/tympan-dev/frisket"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+frisket-kernel = { path = "crates/frisket-kernel" }
+frisket-model = { path = "crates/frisket-model" }
+frisket-source = { path = "crates/frisket-source" }
+frisket-kit = { path = "crates/frisket-kit" }
+frisket-layout = { path = "crates/frisket-layout" }
+frisket-diff = { path = "crates/frisket-diff" }
+frisket-export-pdf = { path = "crates/frisket-export-pdf" }
+frisket-export-gdocs = { path = "crates/frisket-export-gdocs" }
+frisket-export-html = { path = "crates/frisket-export-html" }
+frisket-engine = { path = "crates/frisket-engine" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
+
+[profile.release]
+overflow-checks = true
+strip = "symbols"

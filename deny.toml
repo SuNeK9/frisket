@@ -1,0 +1,31 @@
+# Dependency policy, run offline by scripts/gate (`cargo deny --offline check`).
+# A new third-party crate is a reviewed decision: see CONTRIBUTING.md.
+[graph]
+all-features = true
+
+[advisories]
+db-urls = ["https://github.com/RustSec/advisory-db"]
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+
+[bans]
+wildcards = "deny"
+allow-wildcard-paths = true
+multiple-versions = "deny"
+# tauten-macros v2.0.3 pins syn 2 while serde_derive may use another version;
+# syn is a proc-macro build dependency only and is never linked into frisket.
+skip = [{ crate = "syn@2.0.119", reason = "proc-macro-only dependency of tauten-macros v2.0.3" }]
+# Frisket's core workspace compiles files to files. Nothing in it may open a network connection.
+deny = ["openssl", "openssl-sys", "native-tls", "reqwest", "ureq", "curl", "curl-sys", "hyper"]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = [
+  "https://github.com/tauten-dev/tauten",
+  "https://github.com/tympan-dev/tympan",
+]

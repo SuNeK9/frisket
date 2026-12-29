@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Tauten 2.0 compiler-backed MIR/HIR check (`tauten.v2.toml`).
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+tauten=${CARGO_TAUTEN:-cargo-tauten}
+toolchain=${TAUTEN_DRIVER_TOOLCHAIN:-nightly-2026-09-17}
+subcmd=${1:-check}
+if [ "$#" -gt 0 ]; then
+    shift
+fi
+
+if command -v "$tauten" >/dev/null 2>&1 && "$tauten" --help 2>&1 | grep -q "tauten-v2"; then
+    exec env RUSTUP_TOOLCHAIN="$toolchain" \
+        "$tauten" "$subcmd" --manifest-path "$root/Cargo.toml" "$@"
+fi
+
+image=${FRISKET_TAUTEN_CLI_IMAGE:-ghcr.io/tauten-dev/tauten-cli:v2.0.3}
+mount_mode="ro"
+for arg in "$@"; do
+    case "$arg" in
+        --record|--write|--write-ratchet) mount_mode="rw" ;;
+    esac
+done
+extra_cargo=()
+if [ "${CARGO_NET_OFFLINE:-}" = "true" ]; then
+    extra_cargo=(-- --offline)
+fi
+mkdir -p "${HOME}/.cargo/registry" "${HOME}/.cargo/git"
+exec docker run --rm \
+    -v "$root:/workspace:${mount_mode}" \
+    -v "${HOME}/.cargo/registry:/root/.cargo/registry:ro" \
+    -v "${HOME}/.cargo/git:/root/.cargo/git:ro" \
+    -v frisket-tauten-v2-target:/cache/tauten-v2 \
+    -w /workspace \
+    "$image" \
+    cargo-tauten "$subcmd" \
+        --manifest-path /workspace/Cargo.toml \
+        --target-dir /cache/tauten-v2 \
+        --facts-dir /cache/tauten-v2/facts \
+        "$@" \
+        "${extra_cargo[@]}"

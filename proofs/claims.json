@@ -1,0 +1,50 @@
+{
+  "format": "tauten-v2-proofs/1",
+  "tauten": "2.0.3",
+  "image": "ghcr.io/tauten-dev/tauten-lean:v2.0.3",
+  "image_id": "sha256:be8370b5760241f5e77175969b5cc3eb42ed445f32ee60db5afc5988f56388ef",
+  "status": "proved",
+  "claims": 13,
+  "perturbations": 13,
+  "failures": 0,
+  "theorems_audited": 13,
+  "axioms": [
+    "Classical.choice",
+    "Quot.sound",
+    "propext"
+  ],
+  "proved": [
+    "frisket_kernel.pt_to_sub",
+    "frisket_kernel.scene_to_sub",
+    "frisket_kernel.twip_to_sub",
+    "frisket_kernel.syntax.span_well_formed",
+    "frisket_kernel.sema.heading_step_ok",
+    "frisket_kernel.sema.containment_ok",
+    "frisket_kernel.typeset.coord_in_range",
+    "frisket_kernel.typeset.rect_ordered",
+    "frisket_kernel.typeset.rect_in_bounds",
+    "frisket_kernel.typeset.vertical_gap_ok",
+    "frisket_kernel.typeset.pagination_keep_next_ok",
+    "frisket_kernel.typeset.widow_orphan_ok",
+    "frisket_kernel.typeset.figure_parity_ok"
+  ],
+  "inputs": {
+    "crates/frisket-kernel/Cargo.toml": "8da8e2dbac8ab08c546a0303b68fdd2260518de2c6c9a782bf416e6c37933e03",
+    "crates/frisket-kernel/src/lib.rs": "e810cea69852a9a48cc0f2e3e79783d0b0dc909e156e5496ee11f50517e4bcc3",
+    "crates/frisket-kernel/src/sema.rs": "1920d7ce9026c2d424c70255df02b0b7de30cdad89693a0dd05c17b4ab79f819",
+    "crates/frisket-kernel/src/syntax.rs": "ed7ea7089e232213e3cf26743f1d8996f23fae438d557686b997155e47e7db15",
+    "crates/frisket-kernel/src/typeset.rs": "8da95e0cd24190b2c5185a17c9ff622283e493fbd78453caf0ed729d726d555c",
+    "proofs/Audit.lean": "93599b97a930553d86857a220f730785cc12a3d613e37b7247cdbcc581293cf3",
+    "proofs/Calibrate.lean": "be06e2f40ad3b49ea9a9069887c40217cfbfa966fbc3c3b0086e3d3c92fe4cb8",
+    "proofs/Extracted/FrisketKernel.lean": "96dc92f5f3adb786dc945b2818fc7b22b8b80a9adfe602d7f8a6097a6d5d9788",
+    "proofs/Proofs.lean": "0ab8058a4b1c26b91f954457994090d95219e16b2f6be43b2a238b72ac2456db",
+    "proofs/Proofs/Kernel.lean": "0bb2b722fb30979e6ae9e5d33b7234814df335509ad12f29302714d475bc0ad0",
+    "proofs/extract.sh": "07af70abb529f571584e9e42be4c55a25e922e5548c07d896691ea7079b99719",
+    "proofs/gate.sh": "49a4268d2161fc101bdc5e36a4c7e52c053fc182848e44492a52944f7f1048db",
+    "proofs/lake-manifest.json": "47d5019c49824caf69030b75c930b31243aa6d5d11d88cbf42f0e6e1f2b7c3e5",
+    "proofs/lakefile.toml": "6bf7c917319362eb07ccb86f1d9661f8e5d732de074f7ebdde3b7a30b46ef02a",
+    "proofs/lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
+    "proofs/record.py": "11a75ec78dae9dfd35e16395ec79b6f35986fac3639f611af21b2c1dac7f2746",
+    "rust-toolchain.toml": "e879701472a698533f43f54989bbf5f3101eb0503472159d32633f3bb8a13fdf"
+  }
+}

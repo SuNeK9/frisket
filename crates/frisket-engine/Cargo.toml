@@ -1,0 +1,20 @@
+[package]
+name = "frisket-engine"
+description = "Pure pipeline orchestrator wiring Frisket stages together (zero I/O)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+frisket-kernel = { workspace = true }
+frisket-model = { workspace = true }
+frisket-source = { workspace = true }
+frisket-kit = { workspace = true }
+frisket-layout = { workspace = true }
+frisket-diff = { workspace = true }
+frisket-export-pdf = { workspace = true }
+frisket-export-gdocs = { workspace = true }
+frisket-export-html = { workspace = true }

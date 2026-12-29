@@ -1,0 +1,99 @@
+(* ========================================================================== *)
+(* Frisket Mark — Formal LL(2) Grammar (ISO/IEC 14977 EBNF)                   *)
+(* Version: frisket-mark/1                                                    *)
+(*                                                                            *)
+(* Design invariants:                                                         *)
+(*   1. Total & terminating on all UTF-8 inputs (<= 4 MiB, <= 65,536 nodes).  *)
+(*   2. Zero backtracking: Phase 1 (blocks) is LL(1) after 2n list spaces;    *)
+(*      Phase 2 (inlines) is LL(2) bounded to a single paragraph/cell.        *)
+(*   3. Raw HTML (`<tag`, `<!--`) and raw TAB (`0x09`) are syntax errors.     *)
+(*   4. Canonical round-trip: `parse(fmt(ast)) == Ok(ast)`.                   *)
+(* ========================================================================== *)
+
+document       = [ frontmatter ] , { blank | block } , EOF ;
+
+frontmatter    = "+++" , LF , toml_body , "+++" , LF ;
+
+block          = heading
+               | code_fence
+               | math_block
+               | container_dir
+               | leaf_dir
+               | pipe_table
+               | bullet_list
+               | ordered_list
+               | paragraph ;
+
+heading        = ( "#" | "##" | "###" ) , SP , inlines_nonempty ,
+                 [ SP , "{#" , id , "}" ] , LF ;
+
+code_fence     = "```" , [ lang , [ SP , attrs ] ] , LF ,
+                 { raw_non_fence_line } , "```" , LF ;
+
+math_block     = "$$" , [ SP , "{#" , id , "}" ] , LF ,
+                 { raw_non_math_line } , "$$" , LF ;
+
+container_dir  = ":::" , SP , container_kind , [ SP , id ] , [ SP , attrs ] , LF ,
+                 { blank | block } ,
+                 ":::" , LF ;
+
+container_kind = "callout" | "theorem" | "lemma" | "proof"
+               | "decision" | "figure-grid" ;
+
+leaf_dir       = ":::" , SP , leaf_kind , [ SP , id ] , [ SP , attrs ] , LF
+               | ":::" , SP , "table" , [ SP , id ] , [ SP , attrs ] , LF ,
+                 toml_body ,
+                 ":::" , LF ;
+
+leaf_kind      = "figure" | "asset" | "divider" ;
+
+pipe_table     = pipe_row , pipe_align_row , { pipe_row } ;
+pipe_row       = "|" , cell_inlines , { "|" , cell_inlines } , "|" , LF ;
+pipe_align_row = "|" , align_cell , { "|" , align_cell } , "|" , LF ;
+align_cell     = [ ":" ] , "-" , "-" , "-" , { "-" } , [ ":" ] ;
+
+bullet_list    = bullet_item , { bullet_item } ;
+bullet_item    = "- " , inlines_nonempty , LF , { "  " , ( block | prose_line ) } ;
+
+ordered_list   = ordered_item , { ordered_item } ;
+ordered_item   = digits , ". " , inlines_nonempty , LF , { "  " , ( block | prose_line ) } ;
+
+paragraph      = prose_line , { prose_line } ;
+prose_line     = non_block_start_inlines , LF ;
+
+attrs          = "{" , [ ws ] , [ kv , { ( "," | SP ) , [ ws ] , kv } ] , [ ws ] , "}" ;
+kv             = ( "#" , id )
+               | ( key , [ ws ] , "=" , [ ws ] , value ) ;
+value          = string_lit | int_lit | bool_lit | id ;
+
+inlines        = { inline } ;
+inlines_nonempty = inline , { inline } ;
+
+inline         = text_run
+               | escape_seq
+               | "~"
+               | "**" , inlines_nonempty , "**"
+               | "*"  , inlines_nonempty , "*"
+               | "`"  , code_inline_chars , "`"
+               | "$"  , math_inline_chars , "$"
+               | "["  , inlines_nonempty  , "]" , ( "(" , url , ")" | attrs )
+               | "@"  , ref_ns , ":" , id
+               | "[^" , id , "]" ;
+
+ref_ns         = "sec" | "fig" | "tbl" | "eq" | "thm" | "cite" ;
+
+id             = id_start , { id_cont } ;
+id_start       = "a".."z" | "A".."Z" ;
+id_cont        = "a".."z" | "A".."Z" | "0".."9" | "-" | "_" ;
+key            = "a".."z" , { "a".."z" | "0".."9" | "_" | "-" } ;
+lang           = id ;
+bool_lit       = "true" | "false" ;
+digits         = "0".."9" , { "0".."9" } ;
+int_lit        = [ "-" ] , digits ;
+string_lit     = '"' , { str_char | '\"' | '\\' } , '"' ;
+escape_seq     = "\" , ( "\" | "*" | "`" | "$" | "[" | "]" | "~" | "@" | "#" | ":" | "|" | "-" | "<" ) ;
+
+blank          = LF ;
+SP             = " " ;
+LF             = ? U+000A ? ;
+EOF            = ? end of input ? ;

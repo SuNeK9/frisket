@@ -1,0 +1,5 @@
+/target
+/proofs/.lake
+*.aux
+*.log
+.DS_Store

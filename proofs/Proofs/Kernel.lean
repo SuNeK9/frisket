@@ -1,0 +1,169 @@
+import Aeneas
+import Extracted.FrisketKernel
+
+/-!
+# Formal Proofs of `frisket-kernel`
+
+Total, sound, and exact Lean 4 specifications proved directly over the Charon + Aeneas
+translation of `crates/frisket-kernel` (standard three axioms only; calibrated via
+`proofs/Calibrate.lean`).
+-/
+
+open Aeneas Aeneas.Std Result
+open frisket_kernel
+
+namespace Frisket.Kernel
+
+/-- Coordinate bound `COORD_LIMIT = 2^29 = 536,870,912`. -/
+def limit : Int := 536870912
+
+def Admissible (v : Int) : Prop := -limit ≤ v ∧ v ≤ limit
+
+def OrderedRect (r : typeset.Rect) : Prop :=
+  Admissible r.x0.val ∧ Admissible r.y0.val ∧ Admissible r.x1.val ∧ Admissible r.y1.val ∧
+  r.x0.val ≤ r.x1.val ∧ r.y0.val ≤ r.y1.val
+
+def InBounds (inner bounds : typeset.Rect) : Prop :=
+  OrderedRect inner ∧ OrderedRect bounds ∧
+  bounds.x0.val ≤ inner.x0.val ∧ bounds.y0.val ≤ inner.y0.val ∧
+  inner.x1.val ≤ bounds.x1.val ∧ inner.y1.val ≤ bounds.y1.val
+
+def SpanOk (s : syntax.ByteSpan) (len : U32) : Prop :=
+  s.lo.val ≤ s.hi.val ∧ s.hi.val ≤ len.val
+
+def HeadingStep (prev next : U8) : Prop :=
+  1 ≤ next.val ∧ next.val ≤ 3 ∧
+  (if prev.val = 0 then next.val = 1 else next.val ≤ min 255 (prev.val + 1))
+
+private theorem i32_max_val : (core.num.I32.MAX).val = 2147483647 := by
+  decide
+
+private theorem i32_min_val : (core.num.I32.MIN).val = -2147483648 := by
+  decide
+
+private theorem u8_saturating_add_val (x y : U8) :
+    (core.num.U8.saturating_add x y).val = min 255 (x.val + y.val) := by
+  unfold core.num.U8.saturating_add UScalar.saturating_add
+  show (BitVec.ofNat 8 (min (UScalar.max .U8) (x.val + y.val))).toNat = _
+  have hmax : UScalar.max .U8 = 255 := by scalar_tac
+  rw [hmax, BitVec.toNat_ofNat]
+  omega
+
+private theorem i32_saturating_add_val (x y : I32) :
+    (core.num.I32.saturating_add x y).val = max (-2147483648) (min 2147483647 (x.val + y.val)) := by
+  unfold core.num.I32.saturating_add IScalar.saturating_add
+  show (BitVec.ofInt 32
+    (max (IScalar.min .I32) (min (IScalar.max .I32) (x.val + y.val)))).toInt = _
+  have hmin : IScalar.min .I32 = -2147483648 := by scalar_tac
+  have hmax : IScalar.max .I32 = 2147483647 := by scalar_tac
+  rw [hmin, hmax, BitVec.toInt_ofInt]
+  apply Int.bmod_eq_of_le <;> omega
+
+/-! ## Units -/
+
+theorem pt_to_sub_spec (pt : I32) :
+    pt_to_sub pt ⦃ r =>
+      if 1677721 < pt.val then r.val = 2147483647
+      else if pt.val < -1677721 then r.val = -2147483648
+      else r.val = pt.val * 1280 ⦄ := by
+  unfold pt_to_sub MAX_PT SUB_PER_PT
+  step*
+  all_goals (have := i32_max_val; have := i32_min_val; split_ifs <;> scalar_tac)
+
+theorem scene_to_sub_spec (u : I32) :
+    scene_to_sub u ⦃ r =>
+      if 2236962 < u.val then r.val = 2147483647
+      else if u.val < -2236962 then r.val = -2147483648
+      else r.val = u.val * 960 ⦄ := by
+  unfold scene_to_sub MAX_SCENE SUB_PER_SCENE
+  step*
+  all_goals (have := i32_max_val; have := i32_min_val; split_ifs <;> scalar_tac)
+
+theorem twip_to_sub_spec (t : I32) :
+    twip_to_sub t ⦃ r =>
+      if 33554431 < t.val then r.val = 2147483647
+      else if t.val < -33554431 then r.val = -2147483648
+      else r.val = t.val * 64 ⦄ := by
+  unfold twip_to_sub MAX_TWIP SUB_PER_TWIP
+  step*
+  all_goals (have := i32_max_val; have := i32_min_val; split_ifs <;> scalar_tac)
+
+/-! ## Syntax byte-span invariants -/
+
+theorem span_well_formed_spec (s : syntax.ByteSpan) (len : U32) :
+    syntax.span_well_formed s len ⦃ b => (b = true ↔ SpanOk s len) ⦄ := by
+  unfold syntax.span_well_formed SpanOk
+  step*
+
+/-! ## Static semantics -/
+
+theorem heading_step_ok_spec (prev next : U8) :
+    sema.heading_step_ok prev next ⦃ b => (b = true ↔ HeadingStep prev next) ⦄ := by
+  unfold sema.heading_step_ok sema.MAX_HEADING_LEVEL HeadingStep
+  step*
+  simp only [lift]
+  have hs := u8_saturating_add_val prev 1#u8
+  step*
+  split_ifs <;> scalar_tac
+
+theorem containment_ok_total (parent child : U8) :
+    sema.containment_ok parent child ⦃ b =>
+      (parent.val = 5 → (b = true ↔ child.val = 4)) ∧
+      (parent.val = 6 → b = true → child.val ≠ 1) ⦄ := by
+  unfold sema.containment_ok sema.BLOCK_DOCUMENT sema.BLOCK_PARAGRAPH
+    sema.BLOCK_CALLOUT sema.BLOCK_FIGURE sema.BLOCK_FIGURE_GRID sema.BLOCK_TABLE_CELL
+    sema.BLOCK_CODE_OR_MATH sema.BLOCK_LIST
+  step*
+
+/-! ## Finished-page geometry, pagination & figure parity -/
+
+theorem coord_in_range_spec (v : I32) :
+    typeset.coord_in_range v ⦃ b => (b = true ↔ Admissible v.val) ⦄ := by
+  unfold typeset.coord_in_range COORD_LIMIT Admissible limit
+  step*
+
+theorem rect_ordered_spec (r : typeset.Rect) :
+    typeset.rect_ordered r ⦃ b => (b = true ↔ OrderedRect r) ⦄ := by
+  unfold typeset.rect_ordered OrderedRect
+  have h := coord_in_range_spec
+  step*
+
+theorem rect_in_bounds_spec (inner bounds : typeset.Rect) :
+    typeset.rect_in_bounds inner bounds ⦃ b => (b = true ↔ InBounds inner bounds) ⦄ := by
+  unfold typeset.rect_in_bounds InBounds
+  have h := rect_ordered_spec
+  step*
+
+theorem vertical_gap_ok_spec (prev next : typeset.Rect) (min_gap : I32) :
+    typeset.vertical_gap_ok prev next min_gap ⦃ b =>
+      (b = true ↔ OrderedRect prev ∧ OrderedRect next ∧ 0 ≤ min_gap.val ∧
+        min 2147483647 (prev.y1.val + min_gap.val) ≤ next.y0.val) ⦄ := by
+  unfold typeset.vertical_gap_ok
+  have h := rect_ordered_spec
+  step*
+  simp only [lift]
+  have hs := i32_saturating_add_val prev.y1 min_gap
+  unfold OrderedRect Admissible limit at *
+  step*
+  scalar_tac
+
+theorem pagination_keep_next_ok_spec (keep : Bool) (p1 p2 : U32) :
+    typeset.pagination_keep_next_ok keep p1 p2 ⦃ b =>
+      (b = true ↔ p1.val ≤ p2.val ∧ (keep = true → p1.val = p2.val)) ⦄ := by
+  unfold typeset.pagination_keep_next_ok
+  step*
+
+theorem widow_orphan_ok_spec (first rest oMin wMin : U32) :
+    typeset.widow_orphan_ok first rest oMin wMin ⦃ b =>
+      (b = true ↔ oMin.val ≤ first.val ∧ wMin.val ≤ rest.val) ⦄ := by
+  unfold typeset.widow_orphan_ok
+  step*
+
+theorem figure_parity_ok_spec (scene_w placed_w : I32) :
+    typeset.figure_parity_ok scene_w placed_w ⦃ b =>
+      (b = true ↔ 0 < scene_w.val ∧ scene_w.val ≤ 2236962 ∧ 0 < placed_w.val ∧
+        scene_w.val * 960 = placed_w.val) ⦄ := by
+  unfold typeset.figure_parity_ok MAX_SCENE SUB_PER_SCENE
+  step*
+
+end Frisket.Kernel

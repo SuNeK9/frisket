@@ -1,0 +1,92 @@
+# tauten 2.0 configuration for the Frisket workspace (v2.0.3).
+#
+# All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
+# locked to `effects = []`. Stage crates are forbidden from depending on one
+# another (Hard Rule 3); only `frisket-engine` wires stages together and only
+# `frisket` touches files.
+
+[components.frisket_kernel]
+match = ["frisket_kernel"]
+effects = []
+allowed_deps = []
+
+[components.frisket_model]
+match = ["frisket_model"]
+effects = []
+allowed_deps = ["frisket_kernel"]
+
+[components.frisket_source]
+match = ["frisket_source"]
+effects = []
+allowed_deps = ["frisket_model", "frisket_kernel"]
+
+[components.frisket_kit]
+match = ["frisket_kit"]
+effects = []
+allowed_deps = ["frisket_model", "frisket_kernel"]
+
+[components.frisket_layout]
+match = ["frisket_layout"]
+effects = []
+allowed_deps = ["frisket_model", "frisket_kernel"]
+
+[components.frisket_diff]
+match = ["frisket_diff"]
+effects = []
+allowed_deps = ["frisket_model", "frisket_kernel"]
+
+[components.frisket_export_pdf]
+match = ["frisket_export_pdf"]
+effects = []
+allowed_deps = ["frisket_model", "frisket_kernel"]
+
+[components.frisket_export_gdocs]
+match = ["frisket_export_gdocs"]
+effects = []
+allowed_deps = ["frisket_model", "frisket_kernel"]
+
+[components.frisket_export_html]
+match = ["frisket_export_html"]
+effects = []
+allowed_deps = ["frisket_model", "frisket_kernel"]
+
+[components.frisket_engine]
+match = ["frisket_engine"]
+effects = []
+allowed_deps = [
+  "frisket_kernel",
+  "frisket_model",
+  "frisket_source",
+  "frisket_kit",
+  "frisket_layout",
+  "frisket_diff",
+  "frisket_export_pdf",
+  "frisket_export_gdocs",
+  "frisket_export_html",
+]
+
+[components.frisket]
+match = ["frisket"]
+effects = ["fs.read", "fs.write", "env"]
+allowed_deps = [
+  "frisket_engine",
+  "frisket_model",
+  "frisket_kernel",
+]
+
+[protocol]
+deny_join_handle_drop = true
+deny_extern_c_unwind = true
+
+[persisted]
+lock_file = "tauten-persisted.lock"
+types = [
+  "frisket_model::diag::Report",
+  "frisket_model::patch::PatchBundle",
+  "frisket_model::patch::LiveSnapshot",
+]
+
+[modules]
+cycle_warn_lines = 10000
+cycle_warn_share = 0.50
+require_component_coverage = true

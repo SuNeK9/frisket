@@ -1,0 +1,13 @@
+[package]
+name = "frisket-export-html"
+description = "Calibrated HTML preview and Google-Docs-compatible rich clipboard hunk workbench."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+frisket-kernel = { workspace = true }
+frisket-model = { workspace = true }
