@@ -1,11 +1,14 @@
 //! Frisket's formally verified kernel (`no_std`, zero dependencies, integer-only).
 //!
-//! Every length across PDF, Tympan figures, HTML preview, OOXML, and Google Docs is expressed in
-//! exact integer sub-units where `1 inch = 92,160` sub-units:
-//! - `1 pt` (`1/72 in`) = `1,280` sub-units
-//! - `1 CSS px` / `1 Tympan scene unit` (`1/96 in`, `0.75 pt`) = `960` sub-units
-//! - `1 OOXML twip` (`1/1440 in`) = `64` sub-units
-//! - `1/8 pt` border unit = `160` sub-units
+//! Every length across PDF, Tympan figures, HTML preview, ISO A4 mm, OOXML `.docx`, `.pptx`,
+//! Google Docs, and Google Slides is expressed in exact integer sub-units where
+//! `1 inch = 3,657,600` sub-units (`= 4 EMU`):
+//! - `1 mm` = `144,000` sub-units (exact ISO A4: `210 × 297 mm`)
+//! - `1 pt` (`1/72 in`) = `50,800` sub-units
+//! - `1 CSS px` / `1 Tympan scene unit` (`1/96 in`, `0.75 pt`) = `38,100` sub-units
+//! - `1/8 pt` fine hairline = `6,350` sub-units
+//! - `1 OOXML twip` (`1/1440 in`) = `2,540` sub-units
+//! - `1 Google Slides / PPTX EMU` (`1/914,400 in`) = `4` sub-units
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -14,29 +17,41 @@ pub mod sema;
 pub mod syntax;
 pub mod typeset;
 
-/// Sub-units per inch (`lcm(72, 96, 1440) * 64 = 92,160`).
-pub const SUB_PER_INCH: i32 = 92_160;
+/// Sub-units per inch (`4 * 914,400 EMU = 3,657,600`).
+pub const SUB_PER_INCH: i32 = 3_657_600;
 
-/// Sub-units per typographic point (`1/72 in`).
-pub const SUB_PER_PT: i32 = 1_280;
+/// Sub-units per millimeter (`144,000`, making ISO A4 `210 × 297 mm` exact).
+pub const SUB_PER_MM: i32 = 144_000;
 
-/// Sub-units per Tympan scene unit or CSS pixel (`1/96 in = 0.75 pt`).
-pub const SUB_PER_SCENE: i32 = 960;
+/// Sub-units per typographic point (`1/72 in = 50,800`).
+pub const SUB_PER_PT: i32 = 50_800;
 
-/// Sub-units per OOXML twip (`1/1440 in = 1/20 pt`).
-pub const SUB_PER_TWIP: i32 = 64;
+/// Sub-units per Tympan scene unit or CSS pixel (`1/96 in = 0.75 pt = 38,100`).
+pub const SUB_PER_SCENE: i32 = 38_100;
 
-/// Maximum admitted coordinate magnitude (`2^29`, holding > 5,800 inches without overflow).
+/// Sub-units per OOXML twip (`1/1440 in = 1/20 pt = 2,540`).
+pub const SUB_PER_TWIP: i32 = 2_540;
+
+/// Sub-units per Google Slides / PowerPoint DrawingML EMU (`1/914,400 in = 4`).
+pub const SUB_PER_EMU: i32 = 4;
+
+/// Maximum admitted per-page/per-slide coordinate magnitude (`2^29 = 536,870,912`, > 146 inches).
 pub const COORD_LIMIT: i32 = 536_870_912;
 
-/// Maximum whole points before `pt * SUB_PER_PT` would overflow `i32` (`2_147_483_647 / 1280`).
-pub const MAX_PT: i32 = 1_677_721;
+/// Maximum whole points before `pt * SUB_PER_PT` would overflow `i32` (`2_147_483_647 / 50_800`).
+pub const MAX_PT: i32 = 42_273;
 
-/// Maximum scene units before `units * SUB_PER_SCENE` would overflow `i32` (`2_147_483_647 / 960`).
-pub const MAX_SCENE: i32 = 2_236_962;
+/// Maximum scene units before `units * SUB_PER_SCENE` would overflow `i32` (`2_147_483_647 / 38_100`).
+pub const MAX_SCENE: i32 = 56_364;
 
-/// Maximum twips before `twips * SUB_PER_TWIP` would overflow `i32` (`2_147_483_647 / 64`).
-pub const MAX_TWIP: i32 = 33_554_431;
+/// Maximum twips before `twips * SUB_PER_TWIP` would overflow `i32` (`2_147_483_647 / 2_540`).
+pub const MAX_TWIP: i32 = 845_466;
+
+/// Maximum millimeters before `mm * SUB_PER_MM` would overflow `i32` (`2_147_483_647 / 144_000`).
+pub const MAX_MM: i32 = 14_913;
+
+/// Maximum EMUs before `emu * SUB_PER_EMU` would overflow `i32` (`2_147_483_647 / 4`).
+pub const MAX_EMU: i32 = 536_870_911;
 
 /// Convert whole typographic points to sub-units (clamped at `±MAX_PT`).
 #[must_use]
@@ -74,6 +89,30 @@ pub fn twip_to_sub(twips: i32) -> i32 {
     }
 }
 
+/// Convert whole millimeters to sub-units (clamped at `±MAX_MM`).
+#[must_use]
+pub fn mm_to_sub(mm: i32) -> i32 {
+    if mm > MAX_MM {
+        i32::MAX
+    } else if mm < -MAX_MM {
+        i32::MIN
+    } else {
+        mm * SUB_PER_MM
+    }
+}
+
+/// Convert Google Slides / DrawingML EMUs to sub-units (clamped at `±MAX_EMU`).
+#[must_use]
+pub fn emu_to_sub(emu: i32) -> i32 {
+    if emu > MAX_EMU {
+        i32::MAX
+    } else if emu < -MAX_EMU {
+        i32::MIN
+    } else {
+        emu * SUB_PER_EMU
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,8 +122,8 @@ mod tests {
     };
     use crate::syntax::{ByteSpan, span_well_formed, spans_ordered};
     use crate::typeset::{
-        Rect, figure_parity_ok, pagination_keep_next_ok, rect_in_bounds, rect_ordered,
-        table_columns_fit, vertical_gap_ok, widow_orphan_ok,
+        Rect, dpi_ok, figure_parity_ok, line_fits_measure, pagination_keep_next_ok, rect_in_bounds,
+        rect_ordered, table_columns_fit, vertical_gap_ok, widow_orphan_ok,
     };
 
     #[test]
@@ -92,9 +131,13 @@ mod tests {
         assert_eq!(pt_to_sub(72), SUB_PER_INCH);
         assert_eq!(scene_to_sub(96), SUB_PER_INCH);
         assert_eq!(twip_to_sub(1440), SUB_PER_INCH);
-        // Tympan Inter 14 == 10.5 pt == 13,440 sub-units.
-        assert_eq!(scene_to_sub(14), 13_440);
-        // Tympan Inter 12 == 9.0 pt == 11,520 sub-units.
+        assert_eq!(emu_to_sub(914_400), SUB_PER_INCH);
+        // 254 mm == 10 inches == Google Slides 16:9 width (720 pt == 960 scene units == 9,144,000 EMU).
+        assert_eq!(mm_to_sub(254), pt_to_sub(720));
+        assert_eq!(pt_to_sub(720), scene_to_sub(960));
+        assert_eq!(emu_to_sub(9_144_000), pt_to_sub(720));
+        // Tympan Inter 14 == 10.5 pt; Tympan Inter 12 == 9.0 pt.
+        assert_eq!(scene_to_sub(14), 10 * SUB_PER_PT + SUB_PER_PT / 2);
         assert_eq!(scene_to_sub(12), pt_to_sub(9));
         // US Letter 6.5" printable column == 468 pt == 624 scene units.
         assert_eq!(pt_to_sub(468), scene_to_sub(624));
@@ -161,5 +204,8 @@ mod tests {
         assert!(!widow_orphan_ok(1, 3, 2, 2));
         assert!(figure_parity_ok(624, pt_to_sub(468)));
         assert!(!figure_parity_ok(624, pt_to_sub(467)));
+        assert!(line_fits_measure(pt_to_sub(460), pt_to_sub(468)));
+        assert!(dpi_ok(960, i64::from(pt_to_sub(468)), 144));
+        assert!(!dpi_ok(600, i64::from(pt_to_sub(450)), 144));
     }
 }

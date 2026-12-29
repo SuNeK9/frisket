@@ -126,13 +126,13 @@ pub fn line_fits_measure(line_w: i32, measure: i32) -> bool {
 pub const MAX_ASSET_PX: i64 = 65_536;
 /// Maximum admitted target DPI (`2,400 DPI`).
 pub const MAX_DPI: i64 = 2_400;
-/// Sub-units per inch in `i64` (`92,160`).
-pub const SUB_PER_INCH_I64: i64 = 92_160;
+/// Sub-units per inch in `i64` (`3,657,600` = `4 * 914,400 EMU`).
+pub const SUB_PER_INCH_I64: i64 = 3_657_600;
 /// Maximum admitted placed width in `i64` (`COORD_LIMIT = 2^29`).
 pub const MAX_PLACED_I64: i64 = 536_870_912;
 
 /// Exact integer DPI check: whether a raster asset of `px_w` pixels placed at `placed_w_sub`
-/// sub-units achieves at least `min_dpi` (`px_w * 92_160 >= min_dpi * placed_w_sub`).
+/// sub-units achieves at least `min_dpi` (`px_w * 3_657_600 >= min_dpi * placed_w_sub`).
 #[must_use]
 pub fn dpi_ok(px_w: i64, placed_w_sub: i64, min_dpi: i64) -> bool {
     if px_w <= 0 {

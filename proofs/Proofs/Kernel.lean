@@ -6,7 +6,7 @@ import Extracted.FrisketKernel
 
 Total, sound, and exact Lean 4 specifications proved directly over the Charon + Aeneas
 translation of `crates/frisket-kernel` (standard three axioms only; calibrated via
-`proofs/Calibrate.lean`).
+`proofs/Calibrate.lean`). Exact lattice: `1 in = 3,657,600` sub-units (`= 4 EMU`).
 -/
 
 open Aeneas Aeneas.Std Result
@@ -59,32 +59,50 @@ private theorem i32_saturating_add_val (x y : I32) :
   rw [hmin, hmax, BitVec.toInt_ofInt]
   apply Int.bmod_eq_of_le <;> omega
 
-/-! ## Units -/
+/-! ## Exact 7-system Unit Lattice (`1 in = 3,657,600 = 4 EMU`) -/
 
 theorem pt_to_sub_spec (pt : I32) :
     pt_to_sub pt ⦃ r =>
-      if 1677721 < pt.val then r.val = 2147483647
-      else if pt.val < -1677721 then r.val = -2147483648
-      else r.val = pt.val * 1280 ⦄ := by
+      if 42273 < pt.val then r.val = 2147483647
+      else if pt.val < -42273 then r.val = -2147483648
+      else r.val = pt.val * 50800 ⦄ := by
   unfold pt_to_sub MAX_PT SUB_PER_PT
   step*
   all_goals (have := i32_max_val; have := i32_min_val; split_ifs <;> scalar_tac)
 
 theorem scene_to_sub_spec (u : I32) :
     scene_to_sub u ⦃ r =>
-      if 2236962 < u.val then r.val = 2147483647
-      else if u.val < -2236962 then r.val = -2147483648
-      else r.val = u.val * 960 ⦄ := by
+      if 56364 < u.val then r.val = 2147483647
+      else if u.val < -56364 then r.val = -2147483648
+      else r.val = u.val * 38100 ⦄ := by
   unfold scene_to_sub MAX_SCENE SUB_PER_SCENE
   step*
   all_goals (have := i32_max_val; have := i32_min_val; split_ifs <;> scalar_tac)
 
 theorem twip_to_sub_spec (t : I32) :
     twip_to_sub t ⦃ r =>
-      if 33554431 < t.val then r.val = 2147483647
-      else if t.val < -33554431 then r.val = -2147483648
-      else r.val = t.val * 64 ⦄ := by
+      if 845466 < t.val then r.val = 2147483647
+      else if t.val < -845466 then r.val = -2147483648
+      else r.val = t.val * 2540 ⦄ := by
   unfold twip_to_sub MAX_TWIP SUB_PER_TWIP
+  step*
+  all_goals (have := i32_max_val; have := i32_min_val; split_ifs <;> scalar_tac)
+
+theorem mm_to_sub_spec (mm : I32) :
+    mm_to_sub mm ⦃ r =>
+      if 14913 < mm.val then r.val = 2147483647
+      else if mm.val < -14913 then r.val = -2147483648
+      else r.val = mm.val * 144000 ⦄ := by
+  unfold mm_to_sub MAX_MM SUB_PER_MM
+  step*
+  all_goals (have := i32_max_val; have := i32_min_val; split_ifs <;> scalar_tac)
+
+theorem emu_to_sub_spec (emu : I32) :
+    emu_to_sub emu ⦃ r =>
+      if 536870911 < emu.val then r.val = 2147483647
+      else if emu.val < -536870911 then r.val = -2147483648
+      else r.val = emu.val * 4 ⦄ := by
+  unfold emu_to_sub MAX_EMU SUB_PER_EMU
   step*
   all_goals (have := i32_max_val; have := i32_min_val; split_ifs <;> scalar_tac)
 
@@ -161,8 +179,8 @@ theorem widow_orphan_ok_spec (first rest oMin wMin : U32) :
 
 theorem figure_parity_ok_spec (scene_w placed_w : I32) :
     typeset.figure_parity_ok scene_w placed_w ⦃ b =>
-      (b = true ↔ 0 < scene_w.val ∧ scene_w.val ≤ 2236962 ∧ 0 < placed_w.val ∧
-        scene_w.val * 960 = placed_w.val) ⦄ := by
+      (b = true ↔ 0 < scene_w.val ∧ scene_w.val ≤ 56364 ∧ 0 < placed_w.val ∧
+        scene_w.val * 38100 = placed_w.val) ⦄ := by
   unfold typeset.figure_parity_ok MAX_SCENE SUB_PER_SCENE
   step*
 
@@ -177,7 +195,7 @@ theorem dpi_ok_spec (px_w placed_w min_dpi : I64) :
       (b = true ↔ 0 < px_w.val ∧ px_w.val ≤ 65536 ∧
         0 < placed_w.val ∧ placed_w.val ≤ 536870912 ∧
         0 < min_dpi.val ∧ min_dpi.val ≤ 2400 ∧
-        min_dpi.val * placed_w.val ≤ px_w.val * 92160) ⦄ := by
+        min_dpi.val * placed_w.val ≤ px_w.val * 3657600) ⦄ := by
   unfold typeset.dpi_ok typeset.MAX_ASSET_PX typeset.MAX_PLACED_I64
     typeset.MAX_DPI typeset.SUB_PER_INCH_I64
   step*

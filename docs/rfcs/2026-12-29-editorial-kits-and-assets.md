@@ -43,6 +43,12 @@ vertical rhythm, restrained Tufte tables, and crisp framing of light screenshots
    - Minimum `144 DPI` hard error (`F002`), `< 192 DPI` warning, with exact max `width` fix.
    - `::: figure-grid` aligns paired `(a)/(b)` subfigures with `14 pt` gutter.
 
+5. **Slide deck display scale & dark theme (amended 2026-12-29):**
+   - Adds `[theme.dark]` (matching Tympan's APCA-verified dark palette) and `[deck]` display scale
+     (`Title 28pt`, `H2 20pt`, `Body 15pt`, `Card/Table 13pt`, `Caption/Footer 10.5pt`).
+   - Balanced ragged-right wrapping on headings/slide titles (`tympan#432`) and `2:3` optical
+     vertical slack (`tympan#433`).
+
 ## Proof obligations
 
 - Contrast checking uses APCA/WCAG over exact kit tokens; figure placement parity is verified in
@@ -51,3 +57,4 @@ vertical rhythm, restrained Tufte tables, and crisp framing of light screenshots
 ## Decision log
 
 - 2026-12-29: Accepted by `@tknawara`.
+- 2026-12-29: Amended with `[theme.dark]`, `[deck]` display scale, balanced heading wrapping, and `2:3` optical slack.

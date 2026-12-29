@@ -38,7 +38,8 @@ container_dir  = ":::" , SP , container_kind , [ SP , id ] , [ SP , attrs ] , LF
                  ":::" , LF ;
 
 container_kind = "callout" | "theorem" | "lemma" | "proof"
-               | "decision" | "figure-grid" ;
+               | "decision" | "figure-grid"
+               | "slide" | "slot" | "card" | "card-grid" | "notes" ;
 
 leaf_dir       = ":::" , SP , leaf_kind , [ SP , id ] , [ SP , attrs ] , LF
                | ":::" , SP , "table" , [ SP , id ] , [ SP , attrs ] , LF ,

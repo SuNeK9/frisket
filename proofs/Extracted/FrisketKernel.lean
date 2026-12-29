@@ -21,47 +21,67 @@ set_option maxRecDepth 2048
 namespace frisket_kernel
 
 /-- [frisket_kernel::SUB_PER_INCH]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 18:0-18:37
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 21:0-21:40
     Visibility: public -/
-@[global_simps, irreducible] def SUB_PER_INCH : Std.I32 := 92160#i32
+@[global_simps, irreducible] def SUB_PER_INCH : Std.I32 := 3657600#i32
+
+/-- [frisket_kernel::SUB_PER_MM]
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 24:0-24:36
+    Visibility: public -/
+@[global_simps, irreducible] def SUB_PER_MM : Std.I32 := 144000#i32
 
 /-- [frisket_kernel::SUB_PER_PT]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 21:0-21:34
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 27:0-27:35
     Visibility: public -/
-@[global_simps, irreducible] def SUB_PER_PT : Std.I32 := 1280#i32
+@[global_simps, irreducible] def SUB_PER_PT : Std.I32 := 50800#i32
 
 /-- [frisket_kernel::SUB_PER_SCENE]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 24:0-24:35
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 30:0-30:38
     Visibility: public -/
-@[global_simps, irreducible] def SUB_PER_SCENE : Std.I32 := 960#i32
+@[global_simps, irreducible] def SUB_PER_SCENE : Std.I32 := 38100#i32
 
 /-- [frisket_kernel::SUB_PER_TWIP]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 27:0-27:33
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 33:0-33:36
     Visibility: public -/
-@[global_simps, irreducible] def SUB_PER_TWIP : Std.I32 := 64#i32
+@[global_simps, irreducible] def SUB_PER_TWIP : Std.I32 := 2540#i32
+
+/-- [frisket_kernel::SUB_PER_EMU]
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 36:0-36:31
+    Visibility: public -/
+@[global_simps, irreducible] def SUB_PER_EMU : Std.I32 := 4#i32
 
 /-- [frisket_kernel::COORD_LIMIT]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 30:0-30:41
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 39:0-39:41
     Visibility: public -/
 @[global_simps, irreducible] def COORD_LIMIT : Std.I32 := 536870912#i32
 
 /-- [frisket_kernel::MAX_PT]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 33:0-33:34
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 42:0-42:31
     Visibility: public -/
-@[global_simps, irreducible] def MAX_PT : Std.I32 := 1677721#i32
+@[global_simps, irreducible] def MAX_PT : Std.I32 := 42273#i32
 
 /-- [frisket_kernel::MAX_SCENE]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 36:0-36:37
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 45:0-45:34
     Visibility: public -/
-@[global_simps, irreducible] def MAX_SCENE : Std.I32 := 2236962#i32
+@[global_simps, irreducible] def MAX_SCENE : Std.I32 := 56364#i32
 
 /-- [frisket_kernel::MAX_TWIP]
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 39:0-39:37
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 48:0-48:34
     Visibility: public -/
-@[global_simps, irreducible] def MAX_TWIP : Std.I32 := 33554431#i32
+@[global_simps, irreducible] def MAX_TWIP : Std.I32 := 845466#i32
+
+/-- [frisket_kernel::MAX_MM]
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 51:0-51:31
+    Visibility: public -/
+@[global_simps, irreducible] def MAX_MM : Std.I32 := 14913#i32
+
+/-- [frisket_kernel::MAX_EMU]
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 54:0-54:37
+    Visibility: public -/
+@[global_simps, irreducible] def MAX_EMU : Std.I32 := 536870911#i32
 
 /-- [frisket_kernel::pt_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 43:0-51:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 58:0-66:1
     Visibility: public -/
 def pt_to_sub (pt : Std.I32) : Result Std.I32 := do
   if pt > MAX_PT
@@ -73,7 +93,7 @@ def pt_to_sub (pt : Std.I32) : Result Std.I32 := do
     else pt * SUB_PER_PT
 
 /-- [frisket_kernel::scene_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 55:0-63:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 70:0-78:1
     Visibility: public -/
 def scene_to_sub (units : Std.I32) : Result Std.I32 := do
   if units > MAX_SCENE
@@ -85,7 +105,7 @@ def scene_to_sub (units : Std.I32) : Result Std.I32 := do
     else units * SUB_PER_SCENE
 
 /-- [frisket_kernel::twip_to_sub]:
-    Source: 'crates/frisket-kernel/src/lib.rs', lines 67:0-75:1
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 82:0-90:1
     Visibility: public -/
 def twip_to_sub (twips : Std.I32) : Result Std.I32 := do
   if twips > MAX_TWIP
@@ -95,6 +115,30 @@ def twip_to_sub (twips : Std.I32) : Result Std.I32 := do
     if twips < i
     then ok core.num.I32.MIN
     else twips * SUB_PER_TWIP
+
+/-- [frisket_kernel::mm_to_sub]:
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 94:0-102:1
+    Visibility: public -/
+def mm_to_sub (mm : Std.I32) : Result Std.I32 := do
+  if mm > MAX_MM
+  then ok core.num.I32.MAX
+  else
+    let i ← -. MAX_MM
+    if mm < i
+    then ok core.num.I32.MIN
+    else mm * SUB_PER_MM
+
+/-- [frisket_kernel::emu_to_sub]:
+    Source: 'crates/frisket-kernel/src/lib.rs', lines 106:0-114:1
+    Visibility: public -/
+def emu_to_sub (emu : Std.I32) : Result Std.I32 := do
+  if emu > MAX_EMU
+  then ok core.num.I32.MAX
+  else
+    let i ← -. MAX_EMU
+    if emu < i
+    then ok core.num.I32.MIN
+    else emu * SUB_PER_EMU
 
 /-- [frisket_kernel::sema::BLOCK_DOCUMENT]
     Source: 'crates/frisket-kernel/src/sema.rs', lines 4:0-4:33
@@ -644,10 +688,10 @@ def typeset.line_fits_measure
 @[global_simps, irreducible] def typeset.MAX_DPI : Std.I64 := 2400#i64
 
 /-- [frisket_kernel::typeset::SUB_PER_INCH_I64]
-    Source: 'crates/frisket-kernel/src/typeset.rs', lines 130:0-130:41
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 130:0-130:44
     Visibility: public -/
 @[global_simps, irreducible]
-def typeset.SUB_PER_INCH_I64 : Std.I64 := 92160#i64
+def typeset.SUB_PER_INCH_I64 : Std.I64 := 3657600#i64
 
 /-- [frisket_kernel::typeset::MAX_PLACED_I64]
     Source: 'crates/frisket-kernel/src/typeset.rs', lines 132:0-132:44

@@ -84,7 +84,7 @@ fn solve_dp(words: &[StyledWord], measure_sub: i32, space_w: i32) -> Vec<(usize,
 fn line_badness(w: i32, measure_sub: i32, i: usize, j: usize, is_last: bool) -> i128 {
     if w > measure_sub {
         let over = i128::from(w - measure_sub);
-        return 1_000_000_000_000_i128 + over * over;
+        return 10_000_000_000_000_000_000_i128 + over * over;
     }
     if is_last {
         if i > 0 && j == i + 1 && w < measure_sub / 5 {

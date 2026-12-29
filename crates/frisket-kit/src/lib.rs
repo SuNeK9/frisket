@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use frisket_kernel::{SUB_PER_PT, pt_to_sub};
+use frisket_kernel::{SUB_PER_PT, mm_to_sub, pt_to_sub};
 use frisket_model::ast::PageSize;
 use frisket_model::diag::{Diagnostic, Fix, Severity};
 use frisket_model::layout::{
@@ -208,7 +208,7 @@ pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
     let mut diags = Vec::new();
     let (width_sub, height_sub) = match page {
         PageSize::Letter => (pt_to_sub(612), pt_to_sub(792)),
-        PageSize::A4 => (762_048, 1_077_632),
+        PageSize::A4 => (mm_to_sub(210), mm_to_sub(297)),
         PageSize::Wide => (pt_to_sub(984), pt_to_sub(792)),
     };
 

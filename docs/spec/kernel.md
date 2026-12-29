@@ -1,8 +1,9 @@
 # Kernel Statement of Record
 
 `frisket-kernel` is `no_std`, integer-only, zero-dependency Rust translated directly to Lean 4 via
-Charon + Aeneas (`scripts/proofs`). Every unit is an exact integer multiple of `1/92,160 in`
-(`1 pt = 1,280`, `1 Tympan scene unit / CSS px = 960`, `1 OOXML twip = 64`).
+Charon + Aeneas (`scripts/proofs`). Every unit is an exact integer multiple of `1/3,657,600 in`
+(`1 mm = 144,000`, `1 pt = 50,800`, `1 Tympan scene unit / CSS px = 38,100`, `1 OOXML twip = 2,540`,
+`1 Google Slides EMU = 4`).
 
 ## Layer boundary
 

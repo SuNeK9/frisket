@@ -28,9 +28,11 @@ Frisket defines **Frisket Mark (`frisket-mark/1`)**, a Strict Semantic Markdown 
 - Phase 2 (inline scanner) is **LL(2)** bounded to a single paragraph or table cell.
 - Raw tabs (`\t`) and raw HTML (`<tag`, `<!--`) are hard syntax errors (`S002`, `S008`).
 - Every directive (`::: callout`, `::: figure`, `::: figure-grid`, `::: table`, `::: theorem`,
-  `::: decision`, `::: proof`, `::: asset`, `::: divider`) and inline role (`[text]{badge=jade}`,
+  `::: decision`, `::: proof`, `::: asset`, `::: divider`, plus deck directives `::: slide`,
+  `::: slot`, `::: card`, `::: card-grid`, `::: notes`) and inline role (`[text]{badge=jade}`,
   `@sec:id`, `@fig:id`, `@tbl:id`, `@eq:id`, `[^fn]`, `~`) has an unambiguous grammar and exact
   byte span.
+- `kind = "deck"` enforces top-level `::: slide` children; flow documents reject `::: slide`.
 
 ## Observable behaviour
 
@@ -57,3 +59,4 @@ Frisket defines **Frisket Mark (`frisket-mark/1`)**, a Strict Semantic Markdown 
 ## Decision log
 
 - 2026-12-29: Accepted by `@tknawara`.
+- 2026-12-29: Amended to add `kind = "deck"` mode and `slide`/`slot`/`card`/`card-grid`/`notes` directives.

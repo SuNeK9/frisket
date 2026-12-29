@@ -25,6 +25,8 @@
 - {name: "area/export-pdf", color: 1d76db, description: "Native vector PDF backend"}
 - {name: "area/export-gdocs", color: 1d76db, description: "Google Docs batchUpdate IR and @OnlyCurrentDoc Apps Script"}
 - {name: "area/export-html", color: 1d76db, description: "HTML preview and Diff-Hunk Clipboard Workbench"}
+- {name: "area/export-pptx", color: 1d76db, description: "Deterministic DrawingML .pptx exporter for Google Slides"}
+- {name: "area/export-gslides", color: 1d76db, description: "Google Slides Object-ID reconciler and @OnlyCurrentDoc SlidesApp"}
 - {name: "area/engine", color: 1d76db, description: "Pipeline, report, fix, guide, CLI"}
 - {name: "area/gallery", color: 1d76db, description: "Showcase documents and pixel audits"}
 - {name: "area/process", color: 1d76db, description: "Build, gate, CI, docs, release, bounded specs"}
