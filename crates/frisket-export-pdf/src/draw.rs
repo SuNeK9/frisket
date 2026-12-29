@@ -9,6 +9,7 @@ use pdf_writer::{Content, Name, Ref, Str};
 use crate::draw_blocks::{
     draw_banner, draw_callout, draw_figure, draw_heading, draw_list, draw_table,
 };
+use crate::draw_tympan::TympanVector;
 use crate::fonts::{FontEncoder, PdfFontSlot};
 
 pub(crate) fn sub_to_pt(sub: i32) -> f32 {
@@ -86,6 +87,7 @@ pub(crate) fn draw_block(
     kit: &KitSpec,
     enc: &FontEncoder<'_>,
     image_refs: &BTreeMap<String, (String, Ref)>,
+    drawings: &BTreeMap<String, TympanVector>,
 ) {
     let x0 = sub_to_pt(block.rect.x0);
     let x1 = sub_to_pt(block.rect.x1);
@@ -185,6 +187,7 @@ pub(crate) fn draw_block(
         } => {
             draw_figure(
                 content, page_h, number, src, caption, *img_rect, *frame, kit, enc, image_refs,
+                drawings,
             );
         }
         PlacedKind::List { ordered, items } => {

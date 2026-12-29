@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use frisket_engine::{
-    GUIDE, check_source_with_assets, collect_asset_paths, format_source,
-    render_source_html_with_assets, render_source_pdf_with_assets,
+    GUIDE, GUIDE_SLIDES, HARD_MAX_ROUNDS, check_against_before, check_source_with_assets,
+    collect_asset_paths, fix_source, format_source, render_source_html_with_assets,
+    render_source_html_workbench, render_source_pdf_with_assets,
 };
 use frisket_model::diag::Report;
 use frisket_model::layout::AssetMap;
@@ -24,10 +25,15 @@ fn main() -> ExitCode {
 
     match args[0].as_str() {
         "guide" => {
-            print!("{GUIDE}");
+            if args.get(1).is_some_and(|s| s == "slides") {
+                print!("{GUIDE_SLIDES}");
+            } else {
+                print!("{GUIDE}");
+            }
             ExitCode::SUCCESS
         }
         "check" => cmd_check(&args[1..]),
+        "fix" => cmd_fix(&args[1..]),
         "fmt" => cmd_fmt(&args[1..]),
         "render" => cmd_render(&args[1..]),
         other => {
@@ -61,6 +67,10 @@ fn read_doc_and_assets(path_str: &str) -> Result<(String, AssetMap), String> {
             && let Ok(bytes) = dir.read(&rel)
         {
             assets.pngs.insert(rel, bytes);
+        } else if rel.ends_with(".toml")
+            && let Ok(bytes) = dir.read(&rel)
+        {
+            assets.tympan_sources.insert(rel, bytes);
         }
     }
     Ok((src, assets))
@@ -83,10 +93,11 @@ fn write_output(out_path: &Path, bytes: &[u8]) -> Result<(), String> {
 
 fn cmd_check(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
-        eprintln!("usage: frisket check <file.md> [--format json|text]");
+        eprintln!("usage: frisket check <file.md> [--before <old.md>] [--format json|text]");
         return ExitCode::from(2);
     };
-    let format = parse_format_flag(&args[1..]);
+    let format = parse_flag(&args[1..], "--format").unwrap_or("json");
+    let before_path = parse_flag(&args[1..], "--before");
     let (src, assets) = match read_doc_and_assets(path) {
         Ok(pair) => pair,
         Err(msg) => {
@@ -94,9 +105,63 @@ fn cmd_check(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let (_placed, report) = check_source_with_assets(&src, &assets);
+    let (_placed, report) = if let Some(bp) = before_path {
+        let (before_src, _) = match read_doc_and_assets(bp) {
+            Ok(pair) => pair,
+            Err(msg) => {
+                eprintln!("frisket: {msg}");
+                return ExitCode::from(2);
+            }
+        };
+        check_against_before(bp, &before_src, &src, &assets)
+    } else {
+        check_source_with_assets(&src, &assets)
+    };
     print_report(path, &report, format);
     if report.ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
+fn cmd_fix(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        eprintln!("usage: frisket fix <file.md> [--in-place] [--format json|text]");
+        return ExitCode::from(2);
+    };
+    let in_place = args.iter().any(|a| a == "--in-place");
+    let format = parse_flag(&args[1..], "--format").unwrap_or("text");
+    let (src, assets) = match read_doc_and_assets(path) {
+        Ok(pair) => pair,
+        Err(msg) => {
+            eprintln!("frisket: {msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let outcome = fix_source(&src, &assets, HARD_MAX_ROUNDS);
+    if in_place && outcome.changed {
+        if let Err(msg) = write_output(Path::new(path), outcome.fixed_source.as_bytes()) {
+            eprintln!("frisket: {msg}");
+            return ExitCode::from(2);
+        }
+    } else if !in_place && format == "source" {
+        print!("{}", outcome.fixed_source);
+        return ExitCode::SUCCESS;
+    }
+    if format == "json" {
+        if let Ok(json) = serde_json::to_string_pretty(&outcome) {
+            println!("{json}");
+        }
+    } else {
+        print_report(path, &outcome.report, "text");
+        println!(
+            "  fixed: {} change(s) applied in {} round(s)",
+            outcome.applied.len(),
+            outcome.rounds
+        );
+    }
+    if outcome.report.ok {
         ExitCode::SUCCESS
     } else {
         ExitCode::from(1)
@@ -133,13 +198,14 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
 
 fn cmd_render(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
-        eprintln!("usage: frisket render <file.md> -o <out.pdf|out.html>");
+        eprintln!("usage: frisket render <file.md> -o <out.pdf|out.html> [--before <old.md>]");
         return ExitCode::from(2);
     };
     let Some(out_path) = parse_output_flag(&args[1..]) else {
         eprintln!("frisket render: missing `-o <output>`");
         return ExitCode::from(2);
     };
+    let before_path = parse_flag(&args[1..], "--before");
     let (src, assets) = match read_doc_and_assets(path) {
         Ok(pair) => pair,
         Err(msg) => {
@@ -154,6 +220,16 @@ fn cmd_render(args: &[String]) -> ExitCode {
 
     let (bytes_opt, report) = if is_pdf {
         render_source_pdf_with_assets(&src, &assets)
+    } else if let Some(bp) = before_path {
+        let (before_src, _) = match read_doc_and_assets(bp) {
+            Ok(pair) => pair,
+            Err(msg) => {
+                eprintln!("frisket: {msg}");
+                return ExitCode::from(2);
+            }
+        };
+        let (h, r) = render_source_html_workbench(bp, &before_src, &src, &assets);
+        (h.map(String::into_bytes), r)
     } else {
         let (h, r) = render_source_html_with_assets(&src, &assets);
         (h.map(String::into_bytes), r)
@@ -170,15 +246,15 @@ fn cmd_render(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn parse_format_flag(args: &[String]) -> &str {
+fn parse_flag<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     let mut i = 0;
     while i + 1 < args.len() {
-        if args[i] == "--format" {
-            return args[i + 1].as_str();
+        if args[i] == flag {
+            return Some(args[i + 1].as_str());
         }
         i += 1;
     }
-    "json"
+    None
 }
 
 fn parse_output_flag(args: &[String]) -> Option<PathBuf> {
@@ -215,8 +291,9 @@ fn print_report(path: &str, report: &Report, format: &str) {
 
 fn print_usage() {
     println!("frisket — formally verified document typesetter for agents");
-    println!("  frisket guide");
-    println!("  frisket check <file.md> [--format json|text]");
+    println!("  frisket guide [slides]");
+    println!("  frisket check <file.md> [--before <old.md>] [--format json|text]");
+    println!("  frisket fix <file.md> [--in-place] [--format json|text]");
     println!("  frisket fmt <file.md> [--check]");
-    println!("  frisket render <file.md> -o <out.pdf|out.html>");
+    println!("  frisket render <file.md> -o <out.pdf|out.html> [--before <old.md>]");
 }

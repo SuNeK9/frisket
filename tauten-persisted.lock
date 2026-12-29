@@ -2,7 +2,7 @@
   "format_version": 1,
   "shapes": {
     "frisket_model::diag::Report": {
-      "sha256": "3d6e3290e6528f43f73b467a48e56f68fc49619f9b0f38b5db17546e7f6f4cad",
+      "sha256": "d8b492d71a95d6b233e380c7a485c378ccb1c2a02915bc979225d4aa0172ad7e",
       "covered_adts": {
         "frisket_model::diag::Diagnostic": {
           "kind": "struct",
@@ -161,6 +161,14 @@
                     "std::alloc::Global",
                     "std::vec::Vec"
                   ]
+                },
+                {
+                  "name": "changes",
+                  "ty": "std::option::Option<diag::StructuralChanges>",
+                  "adt_paths": [
+                    "frisket_model::diag::StructuralChanges",
+                    "std::option::Option"
+                  ]
                 }
               ]
             }
@@ -180,6 +188,60 @@
             {
               "name": "Info",
               "fields": []
+            }
+          ]
+        },
+        "frisket_model::diag::StructuralChanges": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "StructuralChanges",
+              "fields": [
+                {
+                  "name": "before_name",
+                  "ty": "std::string::String",
+                  "adt_paths": [
+                    "std::string::String"
+                  ]
+                },
+                {
+                  "name": "pages_before",
+                  "ty": "u32"
+                },
+                {
+                  "name": "pages_after",
+                  "ty": "u32"
+                },
+                {
+                  "name": "errors_delta",
+                  "ty": "i64"
+                },
+                {
+                  "name": "warnings_delta",
+                  "ty": "i64"
+                },
+                {
+                  "name": "blocks_changed",
+                  "ty": "usize"
+                },
+                {
+                  "name": "blocks_added",
+                  "ty": "usize"
+                },
+                {
+                  "name": "blocks_removed",
+                  "ty": "usize"
+                },
+                {
+                  "name": "summary",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                }
+              ]
             }
           ]
         },

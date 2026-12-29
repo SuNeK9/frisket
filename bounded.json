@@ -39,8 +39,13 @@
   "format": "tympan-bounded/1",
   "image": "tympan-bounded:v1",
   "inputs": {
-    "bounded.toml": "47ebf565c98f50c792554c9e3e05c9399ddab76d0312dd49a4a3c004c67652ed",
+    "bounded.toml": "f29a7f4768980dd2cd1e4e1254841f9ad50402df687ea16f7aeff4ae99c78d26",
     "scripts/bounded": "ddb8537878e25c6254fcf2f4fae7eb8f9f9798d6ade72ce1e18afc1dab308931",
+    "spec/DocFixLoop.cfg": "365b054171b12d273daed884563f522857169e256a8cdadf0df7b596a5341bdf",
+    "spec/DocFixLoop.mutant-AcceptWorse.cfg": "daaa726c71524f90bec3bc162fc07e5ab006b25ca61062c637ec64b3b53d19d4",
+    "spec/DocFixLoop.mutant-UnboundedRounds.cfg": "447e91a179644c8315bd13b239f6833c3a9055a1c347a53db94edbf6384267b0",
+    "spec/DocFixLoop.probe-MultiStepFix.cfg": "b0d76cb84db65af98a94bca9830cdaf00b7dfe3f42c5430be5bfdafad6414051",
+    "spec/DocFixLoop.tla": "24373f95aa42f72348af69f15133aeaa114b9976f343fe374b6dc62c97e97331",
     "spec/DocLowering.als": "2ffb3016100bdc6d242f46de404c7f5f8b478add8a70a5bde37125e745293c96",
     "spec/Dockerfile.bounded": "35ff157f424aaa3e6a4847d9bf77e6b3bebcbb11ce09eb5f3ae20360f6a7934d",
     "spec/LiveDocSync.cfg": "9ba16caaeebc4acbd8f43c57ff4d4b7b08079e81acc5fa2665505257b496b91a",
@@ -52,6 +57,49 @@
   },
   "status": "verified",
   "tla": {
+    "DocFixLoop": {
+      "file": "spec/DocFixLoop.tla",
+      "runs": {
+        "spec/DocFixLoop.cfg": {
+          "distinct_states": 534,
+          "exit_code": 0,
+          "kind": "pass",
+          "outcome": "OK",
+          "states_generated": 4385,
+          "verdict": "ok"
+        },
+        "spec/DocFixLoop.mutant-AcceptWorse.cfg": {
+          "distinct_states": 14,
+          "exit_code": 12,
+          "expected_violated": "NeverRegresses",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 14,
+          "verdict": "ok",
+          "violated": "NeverRegresses"
+        },
+        "spec/DocFixLoop.mutant-UnboundedRounds.cfg": {
+          "distinct_states": 490,
+          "exit_code": 12,
+          "expected_violated": "BudgetBounded",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 8278,
+          "verdict": "ok",
+          "violated": "BudgetBounded"
+        },
+        "spec/DocFixLoop.probe-MultiStepFix.cfg": {
+          "distinct_states": 110,
+          "exit_code": 12,
+          "expected_violated": "NotMultiStepFixReached",
+          "kind": "probe",
+          "outcome": "VIOLATED",
+          "states_generated": 260,
+          "verdict": "ok",
+          "violated": "NotMultiStepFixReached"
+        }
+      }
+    },
     "LiveDocSync": {
       "file": "spec/LiveDocSync.tla",
       "runs": {

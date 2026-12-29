@@ -126,6 +126,8 @@ dependencies = [
  "frisket-source",
  "png",
  "tauten",
+ "tympan-engine",
+ "tympan-model",
 ]
 
 [[package]]
@@ -156,6 +158,9 @@ dependencies = [
  "png",
  "skrifa",
  "subsetter",
+ "tympan-kernel",
+ "tympan-model",
+ "tympan-text",
 ]
 
 [[package]]
@@ -169,6 +174,7 @@ dependencies = [
  "frisket-kernel",
  "frisket-model",
  "libm",
+ "tympan-kit",
 ]
 
 [[package]]
@@ -199,6 +205,30 @@ dependencies = [
  "frisket-model",
  "serde",
  "toml",
+]
+
+[[package]]
+name = "gif"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159"
+dependencies = [
+ "weezl",
+]
+
+[[package]]
+name = "harfrust"
+version = "0.16.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d29463af2039b1bd7ccf60cb9f11fafbfe14b18ab6fb1790dab57aba456e155f"
+dependencies = [
+ "bitflags",
+ "bytemuck",
+ "core_maths",
+ "read-fonts",
+ "smallvec",
+ "spin",
+ "yoke",
 ]
 
 [[package]]
@@ -399,6 +429,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
+name = "spin"
+version = "0.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0134f9043ed38b087ac4f7d4af44c79e2c9e5094421fe3164f435ce585953b10"
+
+[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -511,10 +547,133 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
+name = "tympan-arrange"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "tauten",
+ "tympan-model",
+]
+
+[[package]]
+name = "tympan-chart"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "tympan-kernel",
+ "tympan-model",
+]
+
+[[package]]
+name = "tympan-engine"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauten",
+ "tympan-arrange",
+ "tympan-chart",
+ "tympan-export",
+ "tympan-kernel",
+ "tympan-kit",
+ "tympan-layout",
+ "tympan-model",
+ "tympan-sequence",
+ "tympan-source",
+ "tympan-text",
+]
+
+[[package]]
+name = "tympan-export"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "gif",
+ "png",
+ "tympan-kernel",
+ "tympan-model",
+ "zeno",
+]
+
+[[package]]
+name = "tympan-kernel"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+
+[[package]]
+name = "tympan-kit"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "libm",
+ "toml",
+ "tympan-model",
+]
+
+[[package]]
+name = "tympan-layout"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "tauten",
+ "tympan-kernel",
+ "tympan-model",
+]
+
+[[package]]
+name = "tympan-model"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "serde",
+ "tauten",
+ "tympan-kernel",
+]
+
+[[package]]
+name = "tympan-sequence"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "tympan-kernel",
+ "tympan-model",
+]
+
+[[package]]
+name = "tympan-source"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tauten",
+ "toml",
+ "toml_parser",
+ "tympan-model",
+]
+
+[[package]]
+name = "tympan-text"
+version = "0.9.0"
+source = "git+https://github.com/tympan-dev/tympan?rev=718051551a09e2dbed74a1fc70a0ffc1eb334741#718051551a09e2dbed74a1fc70a0ffc1eb334741"
+dependencies = [
+ "harfrust",
+ "skrifa",
+ "tympan-model",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "weezl"
+version = "0.1.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
 name = "winnow"
@@ -543,6 +702,15 @@ dependencies = [
  "quote",
  "syn 3.0.12",
  "synstructure",
+]
+
+[[package]]
+name = "zeno"
+version = "0.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6df3dc4292935e51816d896edcd52aa30bc297907c26167fec31e2b0c6a32524"
+dependencies = [
+ "libm",
 ]
 
 [[package]]

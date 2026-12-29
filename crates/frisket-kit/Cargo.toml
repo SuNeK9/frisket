@@ -12,3 +12,4 @@ publish.workspace = true
 frisket-kernel = { workspace = true }
 frisket-model = { workspace = true }
 libm = { workspace = true }
+tympan-kit = { workspace = true }

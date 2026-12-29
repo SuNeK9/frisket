@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod assets;
+pub mod balanced;
 mod blocks;
 pub mod knuth_plass;
 pub mod measure;

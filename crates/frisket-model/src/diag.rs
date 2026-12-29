@@ -41,6 +41,40 @@ pub struct ReadingPage {
     pub summary: String,
 }
 
+/// Structural comparison against an earlier revision (`frisket check --before`).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct StructuralChanges {
+    pub before_name: String,
+    pub pages_before: u32,
+    pub pages_after: u32,
+    pub errors_delta: i64,
+    pub warnings_delta: i64,
+    pub blocks_changed: usize,
+    pub blocks_added: usize,
+    pub blocks_removed: usize,
+    pub summary: Vec<String>,
+}
+
+/// One tried fix that was kept during `frisket fix`.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct AppliedFix {
+    pub round: usize,
+    pub code: String,
+    pub description: String,
+    pub span: Span,
+    pub replacement: String,
+}
+
+/// Result of running the bounded tried-fix loop (`frisket fix`).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct FixOutcome {
+    pub fixed_source: String,
+    pub changed: bool,
+    pub rounds: usize,
+    pub applied: Vec<AppliedFix>,
+    pub report: Report,
+}
+
 /// Versioned top-level report returned by `frisket check`.
 #[tauten::persisted]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -53,6 +87,8 @@ pub struct Report {
     pub warnings: usize,
     pub reading: Vec<ReadingPage>,
     pub diagnostics: Vec<Diagnostic>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changes: Option<StructuralChanges>,
 }
 
 impl Report {
@@ -80,6 +116,7 @@ impl Report {
             warnings,
             reading,
             diagnostics,
+            changes: None,
         }
     }
 }

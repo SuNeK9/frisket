@@ -48,3 +48,21 @@ properties = ["EventuallySyncedOrAborted"]
 "spec/LiveDocSync.mutant-SkipBaseRevCheck.cfg" = "NoSilentHumanEditClobber"
 "spec/LiveDocSync.mutant-IgnoreCommentGuard.cfg" = "NoUnexcusedCommentLoss"
 "spec/LiveDocSync.mutant-NonIdempotentImage.cfg" = "CrashRetryIdempotent"
+
+[tla.DocFixLoop]
+file = "spec/DocFixLoop.tla"
+config = "spec/DocFixLoop.cfg"
+invariants = [
+  "TypeOK",
+  "BudgetBounded",
+  "NeverRegresses",
+  "AppliedBounded",
+]
+properties = ["EventuallyDone"]
+
+[tla.DocFixLoop.probes]
+"spec/DocFixLoop.probe-MultiStepFix.cfg" = "NotMultiStepFixReached"
+
+[tla.DocFixLoop.violates]
+"spec/DocFixLoop.mutant-AcceptWorse.cfg" = "NeverRegresses"
+"spec/DocFixLoop.mutant-UnboundedRounds.cfg" = "BudgetBounded"

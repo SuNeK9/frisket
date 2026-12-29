@@ -8,6 +8,7 @@ use frisket_model::span::BoxRect;
 use pdf_writer::{Content, Name, Ref};
 
 use crate::draw::{draw_placed_line, draw_text, hex_rgb, sub_to_pt};
+use crate::draw_tympan::{TympanVector, draw_tympan_vector};
 use crate::fonts::{FontEncoder, PdfFontSlot};
 
 #[allow(clippy::too_many_arguments)]
@@ -96,10 +97,10 @@ pub(crate) fn draw_heading(
     kit: &KitSpec,
     enc: &FontEncoder<'_>,
 ) {
-    let sz = match level {
-        1 => sub_to_pt(kit.scale.h1_size_sub),
-        2 => sub_to_pt(kit.scale.h2_size_sub),
-        _ => sub_to_pt(kit.scale.h3_size_sub),
+    let (sz, line_h) = match level {
+        1 => (sub_to_pt(kit.scale.h1_size_sub), 21.0),
+        2 => (sub_to_pt(kit.scale.h2_size_sub), 18.0),
+        _ => (sub_to_pt(kit.scale.h3_size_sub), 15.0),
     };
     let y = top_y - sz;
     let num_w = (number.len() as f32) * sz * 0.62 + 8.0;
@@ -112,15 +113,18 @@ pub(crate) fn draw_heading(
         hex_rgb(&kit.palette.muted_hex),
         &enc.encode(PdfFontSlot::Regular, number),
     );
-    draw_text(
-        content,
-        PdfFontSlot::Regular,
-        sz,
-        x0 + num_w,
-        y,
-        hex_rgb(&kit.palette.ink_hex),
-        &enc.encode(PdfFontSlot::Regular, text),
-    );
+    let ink = hex_rgb(&kit.palette.ink_hex);
+    for (idx, line) in text.lines().enumerate() {
+        draw_text(
+            content,
+            PdfFontSlot::Regular,
+            sz,
+            x0 + num_w,
+            y - (idx as f32) * line_h,
+            ink,
+            &enc.encode(PdfFontSlot::Regular, line),
+        );
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -250,6 +254,7 @@ pub(crate) fn draw_figure(
     kit: &KitSpec,
     enc: &FontEncoder<'_>,
     image_refs: &BTreeMap<String, (String, Ref)>,
+    drawings: &BTreeMap<String, TympanVector>,
 ) {
     let fx0 = sub_to_pt(img_rect.x0);
     let fx1 = sub_to_pt(img_rect.x1);
@@ -261,7 +266,9 @@ pub(crate) fn draw_figure(
     let muted = hex_rgb(&kit.palette.muted_hex);
     let rule = hex_rgb(&kit.palette.rule_hex);
 
-    if let Some((im_name, _)) = image_refs.get(src) {
+    if let Some(vec_fig) = drawings.get(src) {
+        draw_tympan_vector(content, vec_fig, fx0, fbot, fw, fh);
+    } else if let Some((im_name, _)) = image_refs.get(src) {
         content.save_state();
         content.transform([fw, 0.0, 0.0, fh, fx0, fbot]);
         content.x_object(Name(im_name.as_bytes()));

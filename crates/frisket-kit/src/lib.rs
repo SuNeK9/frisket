@@ -12,17 +12,37 @@ use frisket_model::layout::{
 };
 use frisket_model::span::Span;
 
-/// Bundled Inter Variable OFL font bytes (exact copy of Tympan's `Inter-Variable.ttf`).
-pub const INTER_REGULAR_TTF: &[u8] =
-    include_bytes!("../../../kits/frisket/fonts/Inter-Variable.ttf");
+/// Bundled Inter Variable OFL font bytes shared directly from `tympan-kit`.
+#[must_use]
+pub fn inter_regular_ttf() -> &'static [u8] {
+    tympan_kit::builtin_file("fonts/Inter-Variable.ttf").unwrap_or(&[])
+}
 
-/// Bundled Inter Italic Variable OFL font bytes.
-pub const INTER_ITALIC_TTF: &[u8] =
-    include_bytes!("../../../kits/frisket/fonts/Inter-Italic-Variable.ttf");
+/// Bundled Inter Italic Variable OFL font bytes shared directly from `tympan-kit`.
+#[must_use]
+pub fn inter_italic_ttf() -> &'static [u8] {
+    tympan_kit::builtin_file("fonts/Inter-Italic-Variable.ttf").unwrap_or(&[])
+}
 
-/// Bundled JetBrains Mono Variable OFL font bytes.
-pub const JETBRAINS_MONO_TTF: &[u8] =
-    include_bytes!("../../../kits/frisket/fonts/JetBrainsMono-Variable.ttf");
+/// Bundled JetBrains Mono Variable OFL font bytes shared directly from `tympan-kit`.
+#[must_use]
+pub fn jetbrains_mono_ttf() -> &'static [u8] {
+    tympan_kit::builtin_file("fonts/JetBrainsMono-Variable.ttf").unwrap_or(&[])
+}
+
+/// Bundled Noto Sans Math subset OFL font bytes shared directly from `tympan-kit`.
+#[must_use]
+pub fn noto_sans_math_ttf() -> &'static [u8] {
+    tympan_kit::builtin_file("fonts/NotoSansMath-subset.ttf").unwrap_or(&[])
+}
+
+/// Bundled Source Serif 4 Variable OFL font bytes (for `kit = "editorial"`).
+pub const SOURCE_SERIF_REGULAR_TTF: &[u8] =
+    include_bytes!("../../../kits/frisket/fonts/SourceSerif4-Variable.ttf");
+
+/// Bundled Source Serif 4 Italic Variable OFL font bytes (for `kit = "editorial"`).
+pub const SOURCE_SERIF_ITALIC_TTF: &[u8] =
+    include_bytes!("../../../kits/frisket/fonts/SourceSerif4-Italic-Variable.ttf");
 
 /// Fonts verified to exist natively in Google Docs (`WeightedFontFamily`) and as OFL `.ttf`s.
 pub const GOOGLE_DOCS_NATIVE_FONTS: &[&str] = &[

@@ -2,11 +2,16 @@
 
 #![forbid(unsafe_code)]
 
+pub mod before;
+pub mod fix;
+mod tympan_bridge;
+
 use frisket_export_gdocs::encode_patch_bundle;
-use frisket_export_html::render_html;
-use frisket_export_pdf::{PdfFonts, plan_pdf_pages, render_pdf};
+use frisket_export_html::{render_html_with_assets, render_html_workbench_with_assets};
+use frisket_export_pdf::{PdfFonts, plan_pdf_pages, render_pdf_with_drawings};
 use frisket_kit::{
-    INTER_ITALIC_TTF, INTER_REGULAR_TTF, JETBRAINS_MONO_TTF, check_role_name, resolve_kit,
+    SOURCE_SERIF_ITALIC_TTF, SOURCE_SERIF_REGULAR_TTF, check_role_name, inter_italic_ttf,
+    inter_regular_ttf, jetbrains_mono_ttf, resolve_kit,
 };
 use frisket_layout::layout_document;
 use frisket_layout::measure::FontBundle;
@@ -14,7 +19,11 @@ use frisket_model::ast::{AttrValue, Block, BlockKind, Document, Inline};
 use frisket_model::diag::{Diagnostic, Report};
 use frisket_model::layout::{AssetMap, KitSpec, PlacedDoc};
 use frisket_model::patch::{LiveSnapshot, PatchBundle};
+use frisket_model::span::Span;
 use frisket_source::{check_semantics, fmt_document, parse_document};
+
+pub use before::{changed_block_indices, check_against_before};
+pub use fix::{HARD_MAX_ROUNDS, fix_source};
 
 /// Compiled-in one-page authoring manual (`frisket guide`), self-tested in unit tests.
 pub const GUIDE: &str = "\
@@ -54,25 +63,56 @@ We replace polling with an event-driven ledger queue.
 | Settlement | 3900~ms | 280~ms |
 
 ## Commands
-- `frisket check doc.md [--format json|text]`  validate syntax, refs, kit, and page layout
-- `frisket fmt doc.md [--check]`               canonical round-trip formatter
-- `frisket render doc.md -o out.pdf|out.html`  render native vector PDF or calibrated HTML workbench
-- `frisket guide`                              print this manual
+- `frisket check doc.md [--before old.md] [--format json|text]`  validate syntax, refs, kit, and page layout
+- `frisket fix doc.md [--in-place]`                             apply tried fixes with strict monotonicity
+- `frisket fmt doc.md [--check]`                                canonical round-trip formatter
+- `frisket render doc.md -o out.pdf|out.html [--before old.md]` render native vector PDF or HTML diff workbench
+- `frisket guide [slides]`                                      print this manual
 ";
 
-fn bundled_layout_fonts() -> FontBundle<'static> {
-    FontBundle {
-        regular: INTER_REGULAR_TTF,
-        italic: INTER_ITALIC_TTF,
-        mono: JETBRAINS_MONO_TTF,
+/// Compiled-in slides authoring manual (`frisket guide slides`).
+pub const GUIDE_SLIDES: &str = "\
+# Frisket Slides Guide (`kind = \"deck\"`, 16:9)
+
+Author executive & architecture decks in Strict Semantic Markdown. Zero pixel nudging:
+Frisket snaps every card and figure to an integer 12-column Swiss grid (`1 sub = 1/4 EMU`)
+and exports both native 16:9 vector PDFs and editable `.pptx` decks for Google Slides.
+
+## Canvas & Templates
+- `slide_aspect = \"16:9\"` (`720x405 pt` native Google Slides) or `\"widescreen\"` (`960x540 pt`)
+- `theme = \"light\"` (default) | `\"dark\"` (APCA-verified OKLab charcoal)
+- Templates: `title`, `section`, `statement`, `split`, `three-card`, `grid-2x2`, `table`, `figure`
+";
+
+fn layout_fonts_for(kit: &KitSpec) -> FontBundle<'static> {
+    if kit.fonts.body == "Source Serif 4" {
+        FontBundle {
+            regular: SOURCE_SERIF_REGULAR_TTF,
+            italic: SOURCE_SERIF_ITALIC_TTF,
+            mono: jetbrains_mono_ttf(),
+        }
+    } else {
+        FontBundle {
+            regular: inter_regular_ttf(),
+            italic: inter_italic_ttf(),
+            mono: jetbrains_mono_ttf(),
+        }
     }
 }
 
-fn bundled_pdf_fonts() -> PdfFonts<'static> {
-    PdfFonts {
-        regular: INTER_REGULAR_TTF,
-        italic: INTER_ITALIC_TTF,
-        mono: JETBRAINS_MONO_TTF,
+fn pdf_fonts_for(kit: &KitSpec) -> PdfFonts<'static> {
+    if kit.fonts.body == "Source Serif 4" {
+        PdfFonts {
+            regular: SOURCE_SERIF_REGULAR_TTF,
+            italic: SOURCE_SERIF_ITALIC_TTF,
+            mono: jetbrains_mono_ttf(),
+        }
+    } else {
+        PdfFonts {
+            regular: inter_regular_ttf(),
+            italic: inter_italic_ttf(),
+            mono: jetbrains_mono_ttf(),
+        }
     }
 }
 
@@ -107,72 +147,96 @@ pub fn check_source(src: &str) -> (Option<PlacedDoc>, Report) {
     check_source_with_assets(src, &AssetMap::default())
 }
 
-/// Check a Frisket Mark document end-to-end with pre-loaded PNG assets.
+/// Check a Frisket Mark document end-to-end with pre-loaded PNG & Tympan assets.
 #[tauten::pure]
 #[must_use]
 pub fn check_source_with_assets(src: &str, assets: &AssetMap) -> (Option<PlacedDoc>, Report) {
+    let (placed, report, _) = evaluate_with_tympan(src, assets);
+    (placed, report)
+}
+
+fn evaluate_with_tympan(
+    src: &str,
+    assets: &AssetMap,
+) -> (Option<PlacedDoc>, Report, tympan_bridge::CompiledTympan) {
+    let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
     let (doc_opt, mut diags) = parse_document(src);
     let Some(doc) = doc_opt else {
         return (
             None,
             Report::new("frisket".to_owned(), 0, Vec::new(), diags),
+            compiled,
         );
     };
 
     diags.extend(check_semantics(&doc));
+    diags.extend(compiled.diagnostics.iter().cloned());
     let (kit, kit_diags) = resolve_kit(&doc.frontmatter.kit, doc.frontmatter.page);
     diags.extend(kit_diags);
-    check_doc_roles(&doc, &kit, &mut diags);
+    check_doc_roles(src, &doc, &kit, &mut diags);
 
     let (placed, reading, layout_diags) =
-        layout_document(&doc, &kit, bundled_layout_fonts(), assets);
+        layout_document(&doc, &kit, layout_fonts_for(&kit), &compiled.assets);
     diags.extend(layout_diags);
 
     let pages = plan_pdf_pages(&placed);
     let report = Report::new(kit.name.clone(), pages, reading, diags);
-    if report.ok {
-        (Some(placed), report)
-    } else {
-        (None, report)
-    }
+    let out_doc = if report.ok { Some(placed) } else { None };
+    (out_doc, report, compiled)
 }
 
-fn check_doc_roles(doc: &Document, kit: &KitSpec, diags: &mut Vec<Diagnostic>) {
+fn check_doc_roles(src: &str, doc: &Document, kit: &KitSpec, diags: &mut Vec<Diagnostic>) {
     for b in &doc.blocks {
-        check_block_roles(b, kit, diags);
+        check_block_roles(src, b, kit, diags);
     }
 }
 
-fn check_block_roles(block: &Block, kit: &KitSpec, diags: &mut Vec<Diagnostic>) {
+fn find_token_span(src: &str, container: Span, token: &str) -> Span {
+    let lo = container.lo as usize;
+    let hi = container.hi as usize;
+    if lo <= hi
+        && hi <= src.len()
+        && let Some(slice) = src.get(lo..hi)
+        && let Some(pos) = slice.find(token)
+    {
+        return Span {
+            lo: (lo + pos) as u32,
+            hi: (lo + pos + token.len()) as u32,
+        };
+    }
+    container
+}
+
+fn check_block_roles(src: &str, block: &Block, kit: &KitSpec, diags: &mut Vec<Diagnostic>) {
     match &block.kind {
         BlockKind::Container {
             attrs, children, ..
         } => {
             if let Some(AttrValue::Ident(r) | AttrValue::Str(r)) = attrs.get("role")
-                && let Some(d) = check_role_name(r, kit, Some(block.span))
+                && let Some(d) = check_role_name(r, kit, Some(find_token_span(src, block.span, r)))
             {
                 diags.push(d);
             }
             for c in children {
-                check_block_roles(c, kit, diags);
+                check_block_roles(src, c, kit, diags);
             }
         }
         BlockKind::Paragraph { inlines } | BlockKind::Heading { inlines, .. } => {
-            check_inline_roles(inlines, kit, block.span, diags);
+            check_inline_roles(src, inlines, kit, block.span, diags);
         }
         BlockKind::PipeTable { headers, rows, .. } => {
             for cell in headers {
-                check_inline_roles(cell, kit, block.span, diags);
+                check_inline_roles(src, cell, kit, block.span, diags);
             }
             for row in rows {
                 for cell in row {
-                    check_inline_roles(cell, kit, block.span, diags);
+                    check_inline_roles(src, cell, kit, block.span, diags);
                 }
             }
         }
         BlockKind::List { items, .. } => {
             for item in items {
-                check_inline_roles(item, kit, block.span, diags);
+                check_inline_roles(src, item, kit, block.span, diags);
             }
         }
         _ => {}
@@ -180,23 +244,24 @@ fn check_block_roles(block: &Block, kit: &KitSpec, diags: &mut Vec<Diagnostic>) 
 }
 
 fn check_inline_roles(
+    src: &str,
     inlines: &[Inline],
     kit: &KitSpec,
-    span: frisket_model::span::Span,
+    span: Span,
     diags: &mut Vec<Diagnostic>,
 ) {
     for inline in inlines {
         match inline {
             Inline::RoleSpan { attrs, text } => {
                 if let Some(AttrValue::Ident(r) | AttrValue::Str(r)) = attrs.get("badge")
-                    && let Some(d) = check_role_name(r, kit, Some(span))
+                    && let Some(d) = check_role_name(r, kit, Some(find_token_span(src, span, r)))
                 {
                     diags.push(d);
                 }
-                check_inline_roles(text, kit, span, diags);
+                check_inline_roles(src, text, kit, span, diags);
             }
             Inline::Strong(inner) | Inline::Emph(inner) | Inline::Link { text: inner, .. } => {
-                check_inline_roles(inner, kit, span, diags);
+                check_inline_roles(src, inner, kit, span, diags);
             }
             _ => {}
         }
@@ -232,8 +297,32 @@ pub fn render_source_html(src: &str) -> (Option<String>, Report) {
 /// Check and render a Frisket Mark document with assets to calibrated HTML.
 #[must_use]
 pub fn render_source_html_with_assets(src: &str, assets: &AssetMap) -> (Option<String>, Report) {
-    let (placed, report) = check_source_with_assets(src, assets);
-    let html = placed.as_ref().map(render_html);
+    let (placed, report, compiled) = evaluate_with_tympan(src, assets);
+    let html = placed
+        .as_ref()
+        .map(|doc| render_html_with_assets(doc, &compiled.assets));
+    (html, report)
+}
+
+/// Render an HTML Diff-Hunk Clipboard Workbench highlighting blocks changed since `before_src`.
+#[tauten::pure]
+#[must_use]
+pub fn render_source_html_workbench(
+    before_name: &str,
+    before_src: &str,
+    after_src: &str,
+    assets: &AssetMap,
+) -> (Option<String>, Report) {
+    let (before_placed, _) = check_source_with_assets(before_src, assets);
+    let (after_placed, report) = check_against_before(before_name, before_src, after_src, assets);
+    let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
+    let html = after_placed.as_ref().map(|after| {
+        let changed = before_placed
+            .as_ref()
+            .map(|before| changed_block_indices(before, after))
+            .unwrap_or_default();
+        render_html_workbench_with_assets(after, &compiled.assets, &changed, Some(before_name))
+    });
     (html, report)
 }
 
@@ -241,10 +330,15 @@ pub fn render_source_html_with_assets(src: &str, assets: &AssetMap) -> (Option<S
 #[tauten::pure]
 #[must_use]
 pub fn render_source_pdf_with_assets(src: &str, assets: &AssetMap) -> (Option<Vec<u8>>, Report) {
-    let (placed, report) = check_source_with_assets(src, assets);
-    let pdf = placed
-        .as_ref()
-        .map(|doc| render_pdf(doc, bundled_pdf_fonts(), assets));
+    let (placed, report, compiled) = evaluate_with_tympan(src, assets);
+    let pdf = placed.as_ref().map(|doc| {
+        render_pdf_with_drawings(
+            doc,
+            pdf_fonts_for(&doc.kit),
+            &compiled.assets,
+            &compiled.vectors,
+        )
+    });
     (pdf, report)
 }
 

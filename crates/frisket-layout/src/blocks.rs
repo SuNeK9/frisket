@@ -10,6 +10,7 @@ use frisket_model::layout::{AssetMap, FigureFrame, KitSpec, PlacedKind};
 use frisket_model::span::{BoxRect, Span};
 
 use crate::assets::{inspect_png, place_png_asset};
+use crate::balanced::break_balanced;
 use crate::knuth_plass::break_paragraph;
 use crate::measure::{FaceKind, Measurer};
 use crate::microtype::typeset_prose;
@@ -50,24 +51,31 @@ pub(crate) fn measure_block(
         BlockKind::Heading { level, id, inlines } => {
             bump_heading(*level, &mut counters.h1, &mut counters.h2, &mut counters.h3);
             let number = format_section_num(*level, counters.h1, counters.h2, counters.h3);
-            let text = flatten_runs(&inlines_to_runs(inlines, refs));
-            let (sb, sa, h) = match level {
+            let raw = flatten_runs(&inlines_to_runs(inlines, refs));
+            let (sb, sa, sz, line_h) = match level {
                 1 => (
                     kit.scale.h1_before_sub,
                     kit.scale.h1_after_sub,
+                    kit.scale.h1_size_sub,
                     pt_to_sub(21),
                 ),
                 2 => (
                     kit.scale.h2_before_sub,
                     kit.scale.h2_after_sub,
+                    kit.scale.h2_size_sub,
                     pt_to_sub(18),
                 ),
                 _ => (
                     kit.scale.h3_before_sub,
                     kit.scale.h3_after_sub,
+                    kit.scale.h3_size_sub,
                     pt_to_sub(15),
                 ),
             };
+            let num_w = measurer.width_sub(&number, FaceKind::Regular, sz) + pt_to_sub(10);
+            let avail = measure.saturating_sub(num_w).max(pt_to_sub(120));
+            let wrapped = break_balanced(&raw, avail, sz, FaceKind::Bold, measurer);
+            let h = line_h.saturating_mul(wrapped.len().max(1) as i32);
             MeasuredBlock {
                 space_before: sb,
                 space_after: sa,
@@ -76,7 +84,7 @@ pub(crate) fn measure_block(
                 kind: PlacedKind::Heading {
                     level: *level,
                     number,
-                    text,
+                    text: wrapped.join("\n"),
                     id: id.clone(),
                 },
                 para_lines: 0,

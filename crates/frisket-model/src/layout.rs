@@ -157,6 +157,7 @@ pub enum FigureFrame {
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct AssetMap {
     pub pngs: BTreeMap<String, Vec<u8>>,
+    pub tympan_sources: BTreeMap<String, Vec<u8>>,
 }
 
 /// Kind of placed block on a page.

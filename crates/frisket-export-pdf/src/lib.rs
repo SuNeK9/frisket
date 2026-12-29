@@ -4,6 +4,7 @@
 
 mod draw;
 mod draw_blocks;
+mod draw_tympan;
 mod fonts;
 mod images;
 
@@ -12,6 +13,7 @@ use std::collections::BTreeMap;
 use frisket_model::layout::{AssetMap, PlacedDoc, PlacedKind};
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect as PdfRect, Ref, TextStr};
 
+pub use draw_tympan::TympanVector;
 pub use fonts::PdfFonts;
 
 use draw::{draw_block, draw_running_chrome, hex_rgb, sub_to_pt};
@@ -27,11 +29,22 @@ pub fn plan_pdf_pages(doc: &PlacedDoc) -> u32 {
 /// Render a kernel-validated [`PlacedDoc`] into deterministic native PDF 1.7 bytes.
 #[must_use]
 pub fn render_pdf(doc: &PlacedDoc, fonts: PdfFonts<'_>, assets: &AssetMap) -> Vec<u8> {
+    render_pdf_with_drawings(doc, fonts, assets, &BTreeMap::new())
+}
+
+/// Render a kernel-validated [`PlacedDoc`] with in-process native vector Tympan drawings.
+#[must_use]
+pub fn render_pdf_with_drawings(
+    doc: &PlacedDoc,
+    fonts: PdfFonts<'_>,
+    assets: &AssetMap,
+    drawings: &BTreeMap<String, TympanVector>,
+) -> Vec<u8> {
     let kit = &doc.kit;
     let page_w = sub_to_pt(kit.page.width_sub);
     let page_h = sub_to_pt(kit.page.height_sub);
     let encoder = FontEncoder::build(doc, fonts);
-    let decoded_images = decode_referenced_images(doc, assets);
+    let decoded_images = decode_referenced_images(doc, assets, drawings);
 
     let mut pdf = Pdf::new();
     let mut next_id = 1i32;
@@ -100,8 +113,16 @@ pub fn render_pdf(doc: &PlacedDoc, fonts: PdfFonts<'_>, assets: &AssetMap) -> Ve
 
     for p in 1..=page_count {
         let p_idx = (p - 1) as usize;
-        let stream_bytes =
-            build_page_stream(doc, p, page_count, page_w, page_h, &encoder, &image_refs);
+        let stream_bytes = build_page_stream(
+            doc,
+            p,
+            page_count,
+            page_w,
+            page_h,
+            &encoder,
+            &image_refs,
+            drawings,
+        );
         let compressed = zlib_compress(&stream_bytes);
         pdf.stream(content_ids[p_idx], &compressed)
             .filter(Filter::FlateDecode)
@@ -131,11 +152,16 @@ pub fn render_pdf(doc: &PlacedDoc, fonts: PdfFonts<'_>, assets: &AssetMap) -> Ve
     pdf.finish()
 }
 
-fn decode_referenced_images(doc: &PlacedDoc, assets: &AssetMap) -> BTreeMap<String, DecodedImage> {
+fn decode_referenced_images(
+    doc: &PlacedDoc,
+    assets: &AssetMap,
+    drawings: &BTreeMap<String, TympanVector>,
+) -> BTreeMap<String, DecodedImage> {
     let mut out = BTreeMap::new();
     for block in &doc.blocks {
         if let PlacedKind::Figure { src, .. } = &block.kind
             && !src.is_empty()
+            && !drawings.contains_key(src)
             && !out.contains_key(src)
             && let Some(raw) = assets.pngs.get(src)
             && let Some(img) = decode_png_rgb(raw)
@@ -213,6 +239,7 @@ fn write_image_xobjects(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_page_stream(
     doc: &PlacedDoc,
     p: u32,
@@ -221,6 +248,7 @@ fn build_page_stream(
     page_h: f32,
     encoder: &FontEncoder<'_>,
     image_refs: &BTreeMap<String, (String, Ref)>,
+    drawings: &BTreeMap<String, TympanVector>,
 ) -> Vec<u8> {
     let kit = &doc.kit;
     let mut content = Content::new();
@@ -234,7 +262,15 @@ fn build_page_stream(
     }
 
     for block in doc.blocks.iter().filter(|b| b.page == p) {
-        draw_block(&mut content, block, page_h, kit, encoder, image_refs);
+        draw_block(
+            &mut content,
+            block,
+            page_h,
+            kit,
+            encoder,
+            image_refs,
+            drawings,
+        );
     }
     content.finish().to_vec()
 }
