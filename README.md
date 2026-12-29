@@ -14,14 +14,21 @@ Integer Grid calculi, and translation-validated by a Lean-4 proved page and patc
 Write clean, git-diffable **Strict Semantic Markdown** (CommonMark inline prose + TOML frontmatter +
 typed `::: kind` blocks + embedded Tympan figures and raster assets), and compile to:
 
-1. **Native checked PDF** — vector Tympan figures, deterministic Knuth-Plass line breaking, penalty
-   pagination, HarfRust table column solving, and a Lean-4 proof of zero overfull lines, zero margin
-   overruns, zero stranded headings, and zero overlapping blocks.
-2. **Comment-safe Google Docs** — sub-paragraph and per-cell live-AST diffing, verified by a Lean-4
-   UTF-16 `batchUpdate` & comment-survival kernel, driven via `@OnlyCurrentDoc` hybrid Apps Script
-   (in-memory PNG blob insertion, zero public URLs) or a local HTML Diff-Hunk Clipboard Workbench.
-3. **Calibrated HTML preview** — instant local visual inspection with live comment-overlap badges
-   from read-only Google Drive MCP snapshots.
+1. **Native checked PDF (Docs & 16:9 Slide Decks)** — in-process vector Tympan figures,
+   deterministic Knuth–Plass line breaking, balanced ragged-right headings, penalty pagination,
+   2-column academic flow with numbered math (`$$ {#eq:id}`), bibliography (`@cite:key`), optical
+   hanging punctuation, 8 Swiss 16:9 slide templates, and a Lean-4 proof of zero overfull lines,
+   zero margin overruns, zero stranded headings, zero overlapping blocks/slots, and `2:3` optical
+   vertical slack (`26/26` Lean 4 kernel claims proved, `0` panics, `0` unsafe).
+2. **Pure-Rust `.pptx` Slide Decks** — deterministic ZIP + OOXML DrawingML in exact `sub / 4`
+   EMUs, native editable rounded cards, tables, 3× PNG Tympan diagrams, and Speaker Notes with
+   zero external ZIP/XML crates.
+3. **Comment-safe Google Docs & Google Slides** — sub-paragraph UTF-16 diffing (`C001`/`C003`) and
+   Object-ID slide reconciliation (`ReplaceImageBlob`, `C002`), verified by a Lean-4 patch &
+   comment-survival kernel (`Proofs/Patch.lean`), driven via `@OnlyCurrentDoc` hybrid Apps Script
+   sidebars (`scripts/apps-script/`) or a local HTML Diff-Hunk Clipboard Workbench.
+4. **Calibrated HTML preview & deterministic `.typ` emitter** — instant local visual inspection
+   with diff-hunk copy buttons, 16:9 slide decks, and clean `.typ` Typst export.
 
 ## Exact unit law
 
@@ -39,22 +46,26 @@ notes equal **`9.0 pt`** captions and table metadata.
 ## Crates
 
 ```text
-frisket (CLI) ─▶ frisket-engine ─▶ frisket-source ───────┐
-                                ├▶ frisket-kit ──────────┤
-                                ├▶ frisket-layout ───────┤
-                                ├▶ frisket-diff ─────────┼─▶ frisket-model ─▶ frisket-kernel
-                                ├▶ frisket-export-pdf ───┤                         ▲
-                                ├▶ frisket-export-gdocs ─┤    (stage crates) ──────┘
-                                └▶ frisket-export-html ──┘
+frisket (CLI) ─▶ frisket-engine ─▶ frisket-source ─────────┐
+                                ├▶ frisket-kit ────────────┤
+                                ├▶ frisket-layout ─────────┤
+                                ├▶ frisket-diff ───────────┤
+                                ├▶ frisket-export-pdf ─────┼─▶ frisket-model ─▶ frisket-kernel
+                                ├▶ frisket-export-pptx ────┤                         ▲
+                                ├▶ frisket-export-gdocs ───┤    (stage crates) ──────┘
+                                ├▶ frisket-export-gslides ─┤
+                                └▶ frisket-export-html ────┘
 ```
 
-All library crates are pure (`effects = []` in `tauten.v2.toml`), offline (`deny.toml`), and never
-depend on sibling stage crates (`scripts/check_star.py`). `frisket-kernel` is `no_std`, integer-only,
-and dependency-free Rust translated to Lean 4 via Charon + Aeneas.
+All 12 library crates are pure (`effects = []` in `tauten.v2.toml`), offline (`deny.toml`),
+panic-free (`deny_panics = true`, zero ratchet debt), and never depend on sibling stage crates
+(`scripts/check_star.py`). `frisket-kernel` is `no_std`, integer-only, and dependency-free Rust
+translated to Lean 4 via Charon + Aeneas (`26/26` claims proved, `3` Alloy + `3` TLA+ bounded
+models calibrated).
 
 ## Design
 
-See [docs/rfcs/README.md](docs/rfcs/README.md) for the seven accepted foundational RFCs,
+See [docs/rfcs/README.md](docs/rfcs/README.md) for all nine accepted RFCs (`implementation: complete`),
 [docs/spec/grammar.ebnf](docs/spec/grammar.ebnf) for the formal LL(2) EBNF grammar, and
 [docs/spec/kernel.md](docs/spec/kernel.md) for the proved / model-checked / tested / trusted
 statement of record.
