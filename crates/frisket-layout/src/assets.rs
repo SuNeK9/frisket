@@ -1,7 +1,7 @@
 //! Raster PNG asset inspection: dimensions, perimeter-luminance hairline detection, and DPI check.
 
 use frisket_kernel::SUB_PER_SCENE;
-use frisket_kernel::typeset::dpi_ok;
+use frisket_kernel::typeset::{dpi_ok, figure_aspect_ok, figure_no_upscale_ok, figure_slot_fit_ok};
 use frisket_model::diag::{Diagnostic, Severity};
 use frisket_model::layout::FigureFrame;
 use frisket_model::span::Span;
@@ -80,7 +80,7 @@ pub fn inspect_png(bytes: &[u8]) -> Option<PngMetrics> {
 }
 
 /// Compute placed dimensions `(width_sub, height_sub, frame)` for a PNG asset and verify the
-/// `>= 144 DPI` hard error (`F002`) and `< 192 DPI` warning via `frisket-kernel::typeset::dpi_ok`.
+/// Lean-4 proved `figure_no_upscale_ok`, `figure_aspect_ok`, and `>= 144 DPI` (`F002`) laws.
 #[must_use]
 pub fn place_png_asset(
     metrics: PngMetrics,
@@ -90,14 +90,42 @@ pub fn place_png_asset(
     span: Option<Span>,
     diags: &mut Vec<Diagnostic>,
 ) -> (i32, i32, FigureFrame) {
-    let eff_scale = scale.max(1);
-    let nat_w_sub = (i64::from(metrics.width_px) * i64::from(SUB_PER_SCENE)) / i64::from(eff_scale);
-    let placed_w = nat_w_sub.min(i64::from(measure_sub)).max(1) as i32;
-    let placed_h = ((i64::from(placed_w) * i64::from(metrics.height_px))
-        / i64::from(metrics.width_px.max(1)))
-    .max(1) as i32;
+    place_png_in_slot(
+        metrics,
+        scale,
+        requested_frame,
+        measure_sub,
+        i32::MAX / 4,
+        span,
+        diags,
+    )
+}
 
-    if !dpi_ok(i64::from(metrics.width_px), i64::from(placed_w), 144) {
+/// Compute aspect-preserving, no-upscale contain-fit dimensions `(width_sub, height_sub, frame)`
+/// inside a `(max_w_sub, max_h_sub)` container, certified by `frisket-kernel::typeset::figure_slot_fit_ok`.
+#[must_use]
+pub fn place_png_in_slot(
+    metrics: PngMetrics,
+    scale: i32,
+    requested_frame: Option<&str>,
+    max_w_sub: i32,
+    max_h_sub: i32,
+    span: Option<Span>,
+    diags: &mut Vec<Diagnostic>,
+) -> (i32, i32, FigureFrame) {
+    let eff_scale = scale.clamp(1, 8);
+    let src_w = i64::from(metrics.width_px.max(1));
+    let src_h = i64::from(metrics.height_px.max(1));
+    let nat_w = (src_w * i64::from(SUB_PER_SCENE)) / i64::from(eff_scale);
+    let mut placed_w = nat_w.min(i64::from(max_w_sub.max(1))).max(1);
+    let mut placed_h = ((placed_w * src_h) / src_w).max(1);
+    let max_h = i64::from(max_h_sub.max(1));
+    if placed_h > max_h {
+        placed_h = max_h;
+        placed_w = ((placed_h * src_w) / src_h).max(1);
+    }
+
+    if !dpi_ok(src_w, placed_w, 144) {
         let max_pt = (metrics.width_px * 72) / 144;
         diags.push(Diagnostic {
             code: "F002".to_owned(),
@@ -109,7 +137,7 @@ pub fn place_png_asset(
             span,
             fixes: Vec::new(),
         });
-    } else if !dpi_ok(i64::from(metrics.width_px), i64::from(placed_w), 192) {
+    } else if !dpi_ok(src_w, placed_w, 192) {
         diags.push(Diagnostic {
             code: "F002".to_owned(),
             severity: Severity::Warning,
@@ -117,6 +145,26 @@ pub fn place_png_asset(
                 "raster asset ({}px wide) is below 192 DPI print-quality threshold",
                 metrics.width_px
             ),
+            span,
+            fixes: Vec::new(),
+        });
+    } else if !figure_no_upscale_ok(src_w, i64::from(eff_scale), placed_w)
+        || !figure_aspect_ok(src_w, src_h, placed_w, placed_h)
+        || !figure_slot_fit_ok(
+            src_w,
+            src_h,
+            i64::from(eff_scale),
+            placed_w,
+            placed_h,
+            i64::from(max_w_sub.max(1)),
+            max_h,
+        )
+    {
+        diags.push(Diagnostic {
+            code: "F003".to_owned(),
+            severity: Severity::Error,
+            message: "figure scaling failed kernel no-upscale or aspect-ratio certification"
+                .to_owned(),
             span,
             fixes: Vec::new(),
         });
@@ -130,7 +178,7 @@ pub fn place_png_asset(
         _ => FigureFrame::None,
     };
 
-    (placed_w, placed_h, frame)
+    (placed_w as i32, placed_h as i32, frame)
 }
 
 fn srgb_lin(v: u8) -> f64 {

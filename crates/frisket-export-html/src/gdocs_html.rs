@@ -74,9 +74,10 @@ pub(crate) fn render_block_html(
             number,
             src,
             caption,
+            img_rect,
             frame,
             ..
-        } => render_figure_html(number, src, caption, *frame, kit, assets, out),
+        } => render_figure_html(number, src, caption, *img_rect, *frame, kit, assets, out),
         PlacedKind::List { ordered, items } => render_list_html(*ordered, items, kit, out),
         PlacedKind::Divider => {
             out.push_str(&format!(

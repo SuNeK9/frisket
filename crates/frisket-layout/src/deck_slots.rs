@@ -9,7 +9,7 @@ use frisket_model::diag::{Diagnostic, Severity};
 use frisket_model::layout::{AssetMap, FigureFrame, KitSpec, PlacedLine};
 use frisket_model::span::{BoxRect, Span};
 
-use crate::assets::{inspect_png, place_png_asset};
+use crate::assets::{inspect_png, place_png_in_slot};
 use crate::knuth_plass::break_paragraph;
 use crate::measure::Measurer;
 use crate::microtype::typeset_prose;
@@ -305,24 +305,51 @@ fn place_figure_in_rect(
         Some(AttrValue::Str(s)) => typeset_prose(s),
         _ => String::new(),
     };
-    let frame = if let Some(png_bytes) = assets.pngs.get(&src)
+    let scale = match attrs.get("scale") {
+        Some(AttrValue::Int(n)) => (*n).clamp(1, 4) as i32,
+        _ if assets.tympan_sources.contains_key(&src) => 3,
+        _ => 2,
+    };
+    let req_frame = match attrs.get("frame") {
+        Some(AttrValue::Str(s) | AttrValue::Ident(s)) => Some(s.as_str()),
+        _ => None,
+    };
+    let cap_h = if caption.is_empty() { 0 } else { pt_to_sub(18) };
+    let avail_w = (rect.x1 - rect.x0).max(1);
+    let avail_h = (rect.y1 - rect.y0).saturating_sub(cap_h).max(1);
+
+    let (placed_rect, frame) = if let Some(png_bytes) = assets.pngs.get(&src)
         && let Some(m) = inspect_png(png_bytes)
     {
-        let (_, _, fr) = place_png_asset(m, 3, None, rect.x1 - rect.x0, Some(span), diags);
-        fr
+        let (fit_w, fit_h, fr) =
+            place_png_in_slot(m, scale, req_frame, avail_w, avail_h, Some(span), diags);
+        let total_h = fit_h.saturating_add(cap_h);
+        let fx0 = rect.x0.saturating_add((avail_w.saturating_sub(fit_w)) / 2);
+        let fy0 = rect
+            .y0
+            .saturating_add(((rect.y1 - rect.y0).saturating_sub(total_h)) / 2);
+        (
+            Rect {
+                x0: fx0,
+                y0: fy0,
+                x1: fx0.saturating_add(fit_w),
+                y1: fy0.saturating_add(total_h),
+            },
+            fr,
+        )
     } else {
-        FigureFrame::None
+        (rect, FigureFrame::None)
     };
     elements.push(PlacedSlideElement {
         object_id: object_id.to_owned(),
-        rect: BoxRect::from(rect),
+        rect: BoxRect::from(placed_rect),
         kind: SlideElementKind::Figure {
             src,
             caption,
             frame,
         },
     });
-    rect.y1 - rect.y0
+    placed_rect.y1 - placed_rect.y0
 }
 
 pub(crate) fn measure_slot_text(

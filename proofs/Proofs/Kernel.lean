@@ -212,4 +212,120 @@ theorem dpi_ok_spec (px_w placed_w min_dpi : I64) :
       nlinarith
     scalar_tac
 
+theorem figure_no_upscale_ok_spec (px_w scale placed_w : I64) :
+    typeset.figure_no_upscale_ok px_w scale placed_w ⦃ b =>
+      (b = true ↔ 0 < px_w.val ∧ px_w.val ≤ 65536 ∧
+        0 < scale.val ∧ scale.val ≤ 8 ∧
+        0 < placed_w.val ∧ placed_w.val ≤ 536870912 ∧
+        placed_w.val * scale.val ≤ px_w.val * 38100) ⦄ := by
+  unfold typeset.figure_no_upscale_ok typeset.MAX_ASSET_PX typeset.MAX_RASTER_SCALE
+    typeset.MAX_PLACED_I64 typeset.SUB_PER_SCENE_I64
+  step*
+  · have : (0 : Int) ≤ placed_w.val * scale.val := by
+      have : (0 : Int) ≤ placed_w.val := by scalar_tac
+      have : (0 : Int) ≤ scale.val := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have : placed_w.val * scale.val ≤ 536870912 * 8 := by
+      have : (0 : Int) ≤ placed_w.val := by scalar_tac
+      have : placed_w.val ≤ 536870912 := by scalar_tac
+      have : (0 : Int) ≤ scale.val := by scalar_tac
+      have : scale.val ≤ 8 := by scalar_tac
+      nlinarith
+    scalar_tac
+
+theorem figure_aspect_ok_spec (src_w src_h dst_w dst_h : I64) :
+    typeset.figure_aspect_ok src_w src_h dst_w dst_h ⦃ b =>
+      (b = true ↔ 0 < src_w.val ∧ src_w.val ≤ 65536 ∧
+        0 < src_h.val ∧ src_h.val ≤ 65536 ∧
+        0 < dst_w.val ∧ dst_w.val ≤ 536870912 ∧
+        0 < dst_h.val ∧ dst_h.val ≤ 536870912 ∧
+        |src_w.val * dst_h.val - src_h.val * dst_w.val| ≤ max src_w.val src_h.val) ⦄ := by
+  unfold typeset.figure_aspect_ok typeset.MAX_ASSET_PX typeset.MAX_PLACED_I64
+  step*
+  · have : (0 : Int) ≤ src_w.val * dst_h.val := by
+      have : (0 : Int) ≤ src_w.val := by scalar_tac
+      have : (0 : Int) ≤ dst_h.val := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have : src_w.val * dst_h.val ≤ 65536 * 536870912 := by
+      have : (0 : Int) ≤ src_w.val := by scalar_tac
+      have : src_w.val ≤ 65536 := by scalar_tac
+      have : (0 : Int) ≤ dst_h.val := by scalar_tac
+      have : dst_h.val ≤ 536870912 := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have : (0 : Int) ≤ src_h.val * dst_w.val := by
+      have : (0 : Int) ≤ src_h.val := by scalar_tac
+      have : (0 : Int) ≤ dst_w.val := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have : src_h.val * dst_w.val ≤ 65536 * 536870912 := by
+      have : (0 : Int) ≤ src_h.val := by scalar_tac
+      have : src_h.val ≤ 65536 := by scalar_tac
+      have : (0 : Int) ≤ dst_w.val := by scalar_tac
+      have : dst_w.val ≤ 536870912 := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have hlhs : (0 : Int) ≤ lhs.val := by
+      rw [lhs_post]
+      have : (0 : Int) ≤ src_w.val := by scalar_tac
+      have : (0 : Int) ≤ dst_h.val := by scalar_tac
+      nlinarith
+    have hrhs : (0 : Int) ≤ rhs.val := by
+      rw [rhs_post]
+      have : (0 : Int) ≤ src_h.val := by scalar_tac
+      have : (0 : Int) ≤ dst_w.val := by scalar_tac
+      nlinarith
+    by_cases hcmp : lhs ≥ rhs
+    · simp only [hcmp, ↓reduceIte]
+      step
+      by_cases htol : src_w ≥ src_h
+      · simp only [htol, ↓reduceIte]
+        step*
+        have h1 : |src_w.val * dst_h.val - src_h.val * dst_w.val| = lhs.val - rhs.val := by
+          rw [← lhs_post, ← rhs_post, abs_of_nonneg]; scalar_tac
+        have h2 : max src_w.val src_h.val = src_w.val := max_eq_left (by scalar_tac)
+        rw [h1, h2]; scalar_tac
+      · simp only [htol, ↓reduceIte]
+        step*
+        have h1 : |src_w.val * dst_h.val - src_h.val * dst_w.val| = lhs.val - rhs.val := by
+          rw [← lhs_post, ← rhs_post, abs_of_nonneg]; scalar_tac
+        have h2 : max src_w.val src_h.val = src_h.val := max_eq_right (by scalar_tac)
+        rw [h1, h2]; scalar_tac
+    · simp only [hcmp, ↓reduceIte]
+      step
+      by_cases htol : src_w ≥ src_h
+      · simp only [htol, ↓reduceIte]
+        step*
+        have h1 : |src_w.val * dst_h.val - src_h.val * dst_w.val| = rhs.val - lhs.val := by
+          rw [← lhs_post, ← rhs_post, abs_of_neg (by scalar_tac)]; ring
+        have h2 : max src_w.val src_h.val = src_w.val := max_eq_left (by scalar_tac)
+        rw [h1, h2]; scalar_tac
+      · simp only [htol, ↓reduceIte]
+        step*
+        have h1 : |src_w.val * dst_h.val - src_h.val * dst_w.val| = rhs.val - lhs.val := by
+          rw [← lhs_post, ← rhs_post, abs_of_neg (by scalar_tac)]; ring
+        have h2 : max src_w.val src_h.val = src_h.val := max_eq_right (by scalar_tac)
+        rw [h1, h2]; scalar_tac
+
+theorem figure_slot_fit_ok_spec (src_w src_h scale dst_w dst_h max_w max_h : I64) :
+    typeset.figure_slot_fit_ok src_w src_h scale dst_w dst_h max_w max_h ⦃ b =>
+      (b = true ↔ 0 < max_w.val ∧ max_w.val ≤ 536870912 ∧
+        0 < max_h.val ∧ max_h.val ≤ 536870912 ∧
+        dst_w.val ≤ max_w.val ∧ dst_h.val ≤ max_h.val ∧
+        0 < src_w.val ∧ src_w.val ≤ 65536 ∧
+        0 < src_h.val ∧ src_h.val ≤ 65536 ∧
+        0 < scale.val ∧ scale.val ≤ 8 ∧
+        0 < dst_w.val ∧ dst_w.val ≤ 536870912 ∧
+        0 < dst_h.val ∧ dst_h.val ≤ 536870912 ∧
+        dst_w.val * scale.val ≤ src_w.val * 38100 ∧
+        |src_w.val * dst_h.val - src_h.val * dst_w.val| ≤ max src_w.val src_h.val ∧
+        144 * dst_w.val ≤ src_w.val * 3657600) ⦄ := by
+  unfold typeset.figure_slot_fit_ok typeset.MAX_PLACED_I64
+  have h1 := figure_no_upscale_ok_spec
+  have h2 := figure_aspect_ok_spec
+  have h3 := dpi_ok_spec
+  step*
+
 end Frisket.Kernel

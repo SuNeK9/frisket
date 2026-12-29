@@ -16,10 +16,11 @@ use std::collections::BTreeMap;
 use frisket_model::deck::{PlacedDeck, SlideElementKind};
 use frisket_model::layout::AssetMap;
 
-use crate::slide_xml::{build_notes_xml, build_rels_xml, build_slide_xml};
+use crate::slide_xml::build_slide_xml;
 use crate::xml::{
-    content_types_xml, presentation_rels_xml, presentation_xml, root_rels_xml,
-    slide_layout_rels_xml, slide_layout_xml, slide_master_rels_xml, slide_master_xml, theme_xml,
+    build_notes_xml, build_rels_xml, content_types_xml, presentation_rels_xml, presentation_xml,
+    root_rels_xml, slide_layout_rels_xml, slide_layout_xml, slide_master_rels_xml,
+    slide_master_xml, theme_xml,
 };
 use crate::zip::ZipBuilder;
 

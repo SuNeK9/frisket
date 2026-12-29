@@ -338,6 +338,7 @@ fn measure_figure(
     };
     let scale = match attrs.get("scale") {
         Some(AttrValue::Int(n)) => (*n).clamp(1, 4) as i32,
+        _ if assets.tympan_sources.contains_key(&src) => 3,
         _ => 2,
     };
     let req_frame = match attrs.get("frame") {

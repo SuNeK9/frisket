@@ -124,8 +124,9 @@ mod tests {
     };
     use crate::syntax::{ByteSpan, span_well_formed, spans_ordered};
     use crate::typeset::{
-        Rect, dpi_ok, figure_parity_ok, line_fits_measure, pagination_keep_next_ok, rect_in_bounds,
-        rect_ordered, table_columns_fit, vertical_gap_ok, widow_orphan_ok,
+        Rect, dpi_ok, figure_aspect_ok, figure_no_upscale_ok, figure_parity_ok, figure_slot_fit_ok,
+        line_fits_measure, pagination_keep_next_ok, rect_in_bounds, rect_ordered,
+        table_columns_fit, vertical_gap_ok, widow_orphan_ok,
     };
 
     #[test]
@@ -209,6 +210,22 @@ mod tests {
         assert!(line_fits_measure(pt_to_sub(460), pt_to_sub(468)));
         assert!(dpi_ok(960, i64::from(pt_to_sub(468)), 144));
         assert!(!dpi_ok(600, i64::from(pt_to_sub(450)), 144));
+        // 3x Tympan diagram (710x251 scene -> 2130x753 px) placed at exact 1:1 parity (532.5x188.25 pt).
+        let dst_w = i64::from(scene_to_sub(710));
+        let dst_h = i64::from(scene_to_sub(251));
+        assert!(figure_no_upscale_ok(2130, 3, dst_w));
+        assert!(!figure_no_upscale_ok(2130, 3, dst_w + 1));
+        assert!(figure_aspect_ok(2130, 753, dst_w, dst_h));
+        assert!(!figure_aspect_ok(2130, 753, dst_w, dst_h * 2));
+        assert!(figure_slot_fit_ok(
+            2130,
+            753,
+            3,
+            dst_w,
+            dst_h,
+            i64::from(pt_to_sub(612)),
+            i64::from(pt_to_sub(400)),
+        ));
     }
 
     #[test]

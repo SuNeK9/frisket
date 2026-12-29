@@ -9,7 +9,7 @@ use frisket_model::deck::{
 use frisket_model::layout::{KitSpec, PlacedLine};
 
 use crate::shapes::{RichPara, pic_shape, rect_shape, rich_text_box, table_frame, text_box};
-use crate::xml::{hex6, sub_to_emu, xml_esc};
+use crate::xml::{hex6, sub_to_emu};
 
 /// Build `ppt/slides/slide{N}.xml` and its relationship entries.
 pub(crate) fn build_slide_xml(
@@ -132,36 +132,6 @@ xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\n\
 </p:sld>\n"
     );
     (xml, rels)
-}
-
-pub(crate) fn build_rels_xml(rels: &[(String, String, String)]) -> String {
-    let mut s = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
-<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n",
-    );
-    for (id, ty, target) in rels {
-        s.push_str(&format!(
-            "  <Relationship Id=\"{id}\" Type=\"{ty}\" Target=\"{target}\"/>\n"
-        ));
-    }
-    s.push_str("</Relationships>\n");
-    s
-}
-
-pub(crate) fn build_notes_xml(slide_index: u32, notes: &str) -> String {
-    let escaped = xml_esc(notes);
-    format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\
-<p:notes xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" \
-xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" \
-xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\n\
-  <p:cSld><p:spTree>\n\
-    <p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>\n\
-    <p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Notes {slide_index}\"/><p:cNvSpPr/><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr>\
-<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang=\"en-US\" sz=\"1200\"/><a:t>{escaped}</a:t></a:r></a:p></p:txBody></p:sp>\n\
-  </p:spTree></p:cSld>\n\
-</p:notes>\n"
-    )
 }
 
 fn emit_element(
@@ -317,6 +287,12 @@ fn emit_element(
             *next_id += 1;
         }
         SlideElementKind::Figure { src, caption, .. } => {
+            let cap_h = if caption.is_empty() {
+                0
+            } else {
+                sub_to_emu(pt_to_sub(18))
+            };
+            let img_cy = (cy - cap_h).max(1);
             if let Some(media_file) = media_map.get(src) {
                 let rid = format!("rId{}", *next_rid);
                 *next_rid += 1;
@@ -326,8 +302,28 @@ fn emit_element(
                         .to_owned(),
                     format!("../media/{media_file}"),
                 ));
-                body.push_str(&pic_shape(*next_id, &el.object_id, &rid, x, y, cx, cy));
+                body.push_str(&pic_shape(*next_id, &el.object_id, &rid, x, y, cx, img_cy));
                 *next_id += 1;
+                if !caption.is_empty() {
+                    let cap_c = (i64::from(kit.scale.caption_size_sub) * 100
+                        / i64::from(SUB_PER_PT))
+                    .max(1050);
+                    body.push_str(&text_box(
+                        *next_id,
+                        &format!("{}-cap", el.object_id),
+                        x,
+                        y + img_cy + sub_to_emu(pt_to_sub(2)),
+                        cx,
+                        cap_h,
+                        &kit.fonts.body,
+                        cap_c,
+                        false,
+                        &muted,
+                        "ctr",
+                        std::slice::from_ref(caption),
+                    ));
+                    *next_id += 1;
+                }
             } else {
                 body.push_str(&text_box(
                     *next_id,

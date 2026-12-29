@@ -128,6 +128,10 @@ pub const MAX_ASSET_PX: i64 = 65_536;
 pub const MAX_DPI: i64 = 2_400;
 /// Sub-units per inch in `i64` (`3,657,600` = `4 * 914,400 EMU`).
 pub const SUB_PER_INCH_I64: i64 = 3_657_600;
+/// Sub-units per Tympan scene unit / CSS px in `i64` (`38,100`).
+pub const SUB_PER_SCENE_I64: i64 = 38_100;
+/// Maximum admitted raster supersampling factor (`8x`).
+pub const MAX_RASTER_SCALE: i64 = 8;
 /// Maximum admitted placed width in `i64` (`COORD_LIMIT = 2^29`).
 pub const MAX_PLACED_I64: i64 = 536_870_912;
 
@@ -154,4 +158,62 @@ pub fn dpi_ok(px_w: i64, placed_w_sub: i64, min_dpi: i64) -> bool {
         return false;
     }
     px_w * SUB_PER_INCH_I64 >= min_dpi * placed_w_sub
+}
+
+/// No-upscale / no-blur law: whether a rasterized figure of `px_w` pixels rendered at `scale`
+/// (e.g. `3x` for Tympan) placed at `placed_w_sub` sub-units never exceeds its exact `1:1`
+/// design width (`placed_w_sub * scale <= px_w * SUB_PER_SCENE_I64`).
+#[must_use]
+pub fn figure_no_upscale_ok(px_w: i64, scale: i64, placed_w_sub: i64) -> bool {
+    if px_w <= 0 || px_w > MAX_ASSET_PX {
+        return false;
+    }
+    if scale <= 0 || scale > MAX_RASTER_SCALE {
+        return false;
+    }
+    if placed_w_sub <= 0 || placed_w_sub > MAX_PLACED_I64 {
+        return false;
+    }
+    placed_w_sub * scale <= px_w * SUB_PER_SCENE_I64
+}
+
+/// Zero-stretch aspect-preservation law: whether a placed figure `(dst_w, dst_h)` preserves
+/// source `(src_w, src_h)` aspect ratio within `< 1` sub-unit rounding tolerance
+/// (`|src_w * dst_h - src_h * dst_w| <= max(src_w, src_h)`).
+#[must_use]
+pub fn figure_aspect_ok(src_w: i64, src_h: i64, dst_w: i64, dst_h: i64) -> bool {
+    if src_w <= 0 || src_w > MAX_ASSET_PX || src_h <= 0 || src_h > MAX_ASSET_PX {
+        return false;
+    }
+    if dst_w <= 0 || dst_w > MAX_PLACED_I64 || dst_h <= 0 || dst_h > MAX_PLACED_I64 {
+        return false;
+    }
+    let lhs = src_w * dst_h;
+    let rhs = src_h * dst_w;
+    let diff = if lhs >= rhs { lhs - rhs } else { rhs - lhs };
+    let tol = if src_w >= src_h { src_w } else { src_h };
+    diff <= tol
+}
+
+/// Combined figure slot certification: fits within `(max_w, max_h)`, never upscales past `1:1`
+/// Tympan parity, preserves exact aspect ratio, and meets the `>= 144 DPI` sharpness floor.
+#[must_use]
+pub fn figure_slot_fit_ok(
+    src_w: i64,
+    src_h: i64,
+    scale: i64,
+    dst_w: i64,
+    dst_h: i64,
+    max_w: i64,
+    max_h: i64,
+) -> bool {
+    if max_w <= 0 || max_w > MAX_PLACED_I64 || max_h <= 0 || max_h > MAX_PLACED_I64 {
+        return false;
+    }
+    if dst_w > max_w || dst_h > max_h {
+        return false;
+    }
+    figure_no_upscale_ok(src_w, scale, dst_w)
+        && figure_aspect_ok(src_w, src_h, dst_w, dst_h)
+        && dpi_ok(src_w, dst_w, 144)
 }

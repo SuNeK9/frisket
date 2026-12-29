@@ -43,11 +43,13 @@ fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// Render a Google-Docs-compatible figure (`<p><img></p>` + styled caption `<p>`) embedding
-/// calibrated 3x PNG bytes at exact printable CSS pixel dimensions (`<= 624px = 6.5 in`).
+/// calibrated retina PNG bytes at exact kernel-certified CSS pixel dimensions (`img_rect`).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn render_figure_html(
     number: &str,
     src: &str,
     caption: &str,
+    img_rect: frisket_model::span::BoxRect,
     frame: frisket_model::layout::FigureFrame,
     kit: &frisket_model::layout::KitSpec,
     assets: &frisket_model::layout::AssetMap,
@@ -64,19 +66,21 @@ pub(crate) fn render_figure_html(
     out.push_str("<p dir=\"ltr\" style=\"margin-top:10pt;margin-bottom:4pt;text-align:center;\">");
     if let Some(png_bytes) = assets.pngs.get(src) {
         let b64 = encode_base64(png_bytes);
-        let max_px = ((((kit.page.width_sub - 2 * kit.page.margin_x_sub).max(1) as u64) * 96)
-            / (u64::from(frisket_kernel::SUB_PER_PT as u32) * 72))
-            .clamp(480, 1120) as u32;
-        let dims = png_dimensions(png_bytes).map_or_else(String::new, |(pw, ph)| {
-            // Assets are rendered at 3x scale; clamp display width to active printable measure (624px Letter, 816px Pageless).
-            let mut dw = (pw / 3).max(120);
-            let mut dh = (ph / 3).max(60);
-            if dw > max_px {
-                dh = (dh * max_px / dw).max(40);
-                dw = max_px;
-            }
+        let sub_w = i64::from((img_rect.x1 - img_rect.x0).max(0));
+        let sub_h = i64::from((img_rect.y1 - img_rect.y0).max(0));
+        let dims = if sub_w > 0 && sub_h > 0 {
+            // Exact 1 CSS px = 1 Tympan scene unit = 38,100 sub-units (round to nearest px).
+            let unit = i64::from(frisket_kernel::SUB_PER_SCENE);
+            let dw = ((sub_w + unit / 2) / unit).max(1);
+            let dh = ((sub_h + unit / 2) / unit).max(1);
             format!(" width=\"{dw}\" height=\"{dh}\"")
-        });
+        } else {
+            png_dimensions(png_bytes).map_or_else(String::new, |(pw, ph)| {
+                let dw = (pw / 3).max(1);
+                let dh = (ph / 3).max(1);
+                format!(" width=\"{dw}\" height=\"{dh}\"")
+            })
+        };
         out.push_str(&format!(
             "<img src=\"data:image/png;base64,{b64}\" alt=\"{}\"{dims} style=\"max-width:100%;height:auto;{border}\">",
             escape_attr(caption)

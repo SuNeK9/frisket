@@ -103,11 +103,14 @@ pub(crate) fn draw_slide_element(
             enc,
         ),
         SlideElementKind::Figure { src, caption, .. } => {
+            let cap_h = if caption.is_empty() { 0.0 } else { 18.0 };
+            let img_h = (h - cap_h).max(1.0);
+            let img_bot = bot_y + cap_h;
             if let Some(vec_fig) = drawings.get(src) {
-                draw_tympan_vector(content, vec_fig, x0, bot_y + 16.0, w, (h - 16.0).max(1.0));
+                draw_tympan_vector(content, vec_fig, x0, img_bot, w, img_h);
             } else if let Some((im_name, _)) = image_refs.get(src) {
                 content.save_state();
-                content.transform([w, 0.0, 0.0, (h - 16.0).max(1.0), x0, bot_y + 16.0]);
+                content.transform([w, 0.0, 0.0, img_h, x0, img_bot]);
                 content.x_object(Name(im_name.as_bytes()));
                 content.restore_state();
             }
@@ -120,7 +123,7 @@ pub(crate) fn draw_slide_element(
                     PdfFontSlot::BodyItalic,
                     csz,
                     cx,
-                    bot_y + 2.0,
+                    bot_y + 3.0,
                     muted,
                     &enc.encode(PdfFontSlot::BodyItalic, caption),
                 );

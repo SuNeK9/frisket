@@ -911,14 +911,25 @@ def typeset.line_fits_measure
 @[global_simps, irreducible]
 def typeset.SUB_PER_INCH_I64 : Std.I64 := 3657600#i64
 
+/-- [frisket_kernel::typeset::SUB_PER_SCENE_I64]
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 132:0-132:42
+    Visibility: public -/
+@[global_simps, irreducible]
+def typeset.SUB_PER_SCENE_I64 : Std.I64 := 38100#i64
+
+/-- [frisket_kernel::typeset::MAX_RASTER_SCALE]
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 134:0-134:36
+    Visibility: public -/
+@[global_simps, irreducible] def typeset.MAX_RASTER_SCALE : Std.I64 := 8#i64
+
 /-- [frisket_kernel::typeset::MAX_PLACED_I64]
-    Source: 'crates/frisket-kernel/src/typeset.rs', lines 132:0-132:44
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 136:0-136:44
     Visibility: public -/
 @[global_simps, irreducible]
 def typeset.MAX_PLACED_I64 : Std.I64 := 536870912#i64
 
 /-- [frisket_kernel::typeset::dpi_ok]:
-    Source: 'crates/frisket-kernel/src/typeset.rs', lines 137:0-157:1
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 141:0-161:1
     Visibility: public -/
 def typeset.dpi_ok
   (px_w : Std.I64) (placed_w_sub : Std.I64) (min_dpi : Std.I64) :
@@ -945,5 +956,110 @@ def typeset.dpi_ok
               let i ← px_w * typeset.SUB_PER_INCH_I64
               let i1 ← min_dpi * placed_w_sub
               ok (i >= i1)
+
+/-- [frisket_kernel::typeset::figure_no_upscale_ok]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 167:0-178:1
+    Visibility: public -/
+def typeset.figure_no_upscale_ok
+  (px_w : Std.I64) (scale : Std.I64) (placed_w_sub : Std.I64) :
+  Result Bool
+  := do
+  if px_w <= 0#i64
+  then ok false
+  else
+    if px_w > typeset.MAX_ASSET_PX
+    then ok false
+    else
+      if scale <= 0#i64
+      then ok false
+      else
+        if scale > typeset.MAX_RASTER_SCALE
+        then ok false
+        else
+          if placed_w_sub <= 0#i64
+          then ok false
+          else
+            if placed_w_sub > typeset.MAX_PLACED_I64
+            then ok false
+            else
+              let i ← placed_w_sub * scale
+              let i1 ← px_w * typeset.SUB_PER_SCENE_I64
+              ok (i <= i1)
+
+/-- [frisket_kernel::typeset::figure_aspect_ok]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 184:0-196:1
+    Visibility: public -/
+def typeset.figure_aspect_ok
+  (src_w : Std.I64) (src_h : Std.I64) (dst_w : Std.I64) (dst_h : Std.I64) :
+  Result Bool
+  := do
+  if src_w <= 0#i64
+  then ok false
+  else
+    if src_w > typeset.MAX_ASSET_PX
+    then ok false
+    else
+      if src_h <= 0#i64
+      then ok false
+      else
+        if src_h > typeset.MAX_ASSET_PX
+        then ok false
+        else
+          if dst_w <= 0#i64
+          then ok false
+          else
+            if dst_w > typeset.MAX_PLACED_I64
+            then ok false
+            else
+              if dst_h <= 0#i64
+              then ok false
+              else
+                if dst_h > typeset.MAX_PLACED_I64
+                then ok false
+                else
+                  let lhs ← src_w * dst_h
+                  let rhs ← src_h * dst_w
+                  let diff ← if lhs >= rhs
+                               then lhs - rhs
+                               else rhs - lhs
+                  let tol ← if src_w >= src_h
+                              then ok src_w
+                              else ok src_h
+                  ok (diff <= tol)
+
+/-- [frisket_kernel::typeset::figure_slot_fit_ok]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 201:0-219:1
+    Visibility: public -/
+def typeset.figure_slot_fit_ok
+  (src_w : Std.I64) (src_h : Std.I64) (scale : Std.I64) (dst_w : Std.I64)
+  (dst_h : Std.I64) (max_w : Std.I64) (max_h : Std.I64) :
+  Result Bool
+  := do
+  if max_w <= 0#i64
+  then ok false
+  else
+    if max_w > typeset.MAX_PLACED_I64
+    then ok false
+    else
+      if max_h <= 0#i64
+      then ok false
+      else
+        if max_h > typeset.MAX_PLACED_I64
+        then ok false
+        else
+          if dst_w > max_w
+          then ok false
+          else
+            if dst_h > max_h
+            then ok false
+            else
+              let b ← typeset.figure_no_upscale_ok src_w scale dst_w
+              if b
+              then
+                let b1 ← typeset.figure_aspect_ok src_w src_h dst_w dst_h
+                if b1
+                then typeset.dpi_ok src_w dst_w 144#i64
+                else ok false
+              else ok false
 
 end frisket_kernel
