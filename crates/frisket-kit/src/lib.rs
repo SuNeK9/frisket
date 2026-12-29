@@ -264,10 +264,11 @@ fn tympan_light_roles() -> BTreeMap<String, RoleColors> {
 #[must_use]
 pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
     let mut diags = Vec::new();
-    let (width_sub, height_sub) = match page {
-        PageSize::Letter => (pt_to_sub(612), pt_to_sub(792)),
-        PageSize::A4 => (mm_to_sub(210), mm_to_sub(297)),
-        PageSize::Wide => (pt_to_sub(984), pt_to_sub(792)),
+    let (width_sub, height_sub, custom_mx) = match page {
+        PageSize::Letter => (pt_to_sub(612), pt_to_sub(792), None),
+        PageSize::A4 => (mm_to_sub(210), mm_to_sub(297), None),
+        PageSize::Wide => (pt_to_sub(984), pt_to_sub(792), None),
+        PageSize::Pageless => (pt_to_sub(720), pt_to_sub(792), Some(pt_to_sub(54))),
     };
 
     let spec = match name {
@@ -283,7 +284,7 @@ pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
             page: KitPageMetrics {
                 width_sub,
                 height_sub,
-                margin_x_sub: pt_to_sub(78),
+                margin_x_sub: custom_mx.unwrap_or_else(|| pt_to_sub(78)),
                 margin_y_sub: pt_to_sub(72),
             },
             palette: default_palette(),
@@ -301,7 +302,7 @@ pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
             page: KitPageMetrics {
                 width_sub,
                 height_sub,
-                margin_x_sub: pt_to_sub(72),
+                margin_x_sub: custom_mx.unwrap_or_else(|| pt_to_sub(72)),
                 margin_y_sub: pt_to_sub(72),
             },
             palette: default_palette(),
@@ -319,7 +320,7 @@ pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
             page: KitPageMetrics {
                 width_sub,
                 height_sub,
-                margin_x_sub: pt_to_sub(72),
+                margin_x_sub: custom_mx.unwrap_or_else(|| pt_to_sub(72)),
                 margin_y_sub: pt_to_sub(72),
             },
             palette: default_palette(),

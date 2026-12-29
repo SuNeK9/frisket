@@ -12,6 +12,7 @@ pub fn emit_typst(doc: &Document) -> String {
         PageSize::Letter => "us-letter",
         PageSize::A4 => "a4",
         PageSize::Wide => "presentation-16-9",
+        PageSize::Pageless => "us-letter",
     };
     let cols = doc.frontmatter.columns.unwrap_or(1).clamp(1, 2);
     out.push_str(&format!(

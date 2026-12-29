@@ -64,13 +64,16 @@ pub(crate) fn render_figure_html(
     out.push_str("<p dir=\"ltr\" style=\"margin-top:10pt;margin-bottom:4pt;text-align:center;\">");
     if let Some(png_bytes) = assets.pngs.get(src) {
         let b64 = encode_base64(png_bytes);
+        let max_px = ((((kit.page.width_sub - 2 * kit.page.margin_x_sub).max(1) as u64) * 96)
+            / (u64::from(frisket_kernel::SUB_PER_PT as u32) * 72))
+            .clamp(480, 1120) as u32;
         let dims = png_dimensions(png_bytes).map_or_else(String::new, |(pw, ph)| {
-            // Assets are rendered at 3x scale; clamp display width to 624px (6.5 in printable).
+            // Assets are rendered at 3x scale; clamp display width to active printable measure (624px Letter, 816px Pageless).
             let mut dw = (pw / 3).max(120);
             let mut dh = (ph / 3).max(60);
-            if dw > 624 {
-                dh = (dh * 624 / dw).max(40);
-                dw = 624;
+            if dw > max_px {
+                dh = (dh * max_px / dw).max(40);
+                dw = max_px;
             }
             format!(" width=\"{dw}\" height=\"{dh}\"")
         });

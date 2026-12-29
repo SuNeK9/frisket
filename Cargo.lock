@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "frisket"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-engine",
  "frisket-kernel",
@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-diff"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -113,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-engine"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-diff",
  "frisket-export-gdocs",
@@ -135,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-gdocs"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -144,7 +144,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-gslides"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -153,7 +153,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-html"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -161,7 +161,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-pdf"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "flate2",
  "frisket-kernel",
@@ -177,7 +177,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-pptx"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "flate2",
  "frisket-kernel",
@@ -186,11 +186,11 @@ dependencies = [
 
 [[package]]
 name = "frisket-kernel"
-version = "0.7.1"
+version = "0.7.2"
 
 [[package]]
 name = "frisket-kit"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-layout"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -211,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-model"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-kernel",
  "serde",
@@ -220,7 +220,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-source"
-version = "0.7.1"
+version = "0.7.2"
 dependencies = [
  "frisket-kernel",
  "frisket-model",

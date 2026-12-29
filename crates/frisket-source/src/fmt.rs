@@ -32,6 +32,7 @@ fn fmt_frontmatter(fm: &frisket_model::ast::Frontmatter, out: &mut String) {
         PageSize::Letter => "letter",
         PageSize::A4 => "a4",
         PageSize::Wide => "wide",
+        PageSize::Pageless => "pageless",
     };
     out.push_str(&format!("page = \"{page}\"\n"));
     if let Some(kind) = &fm.kind {

@@ -48,7 +48,7 @@ and spacing. Unknown keys, raw HTML (`<div>`, `<!--`), tabs, and `####` headings
 title = \"Order Pipeline v2\"
 subtitle = \"Cut p99 settlement latency below 400 ms\"
 kit = \"frisket\"          # built-in: \"frisket\" (Inter) | \"editorial\" (Source Serif 4 + Inter) | \"executive\" (DM Sans + Inter)
-page = \"letter\"          # \"letter\" (468pt = 624 Tympan units) | \"a4\" | \"wide\"
+page = \"letter\"          # \"letter\" (468pt) | \"a4\" | \"pageless\" (612pt fluid Google Docs) | \"wide\"
 kind = \"rfc\"
 
 [meta]

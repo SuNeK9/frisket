@@ -307,6 +307,11 @@ fn render_callout_html(
 fn render_table_html(col_widths_sub: &[i32], rows: &[PlacedRow], kit: &KitSpec, out: &mut String) {
     let hf = heading_font(kit);
     let data_rows = rows.iter().filter(|r| !r.is_header).count();
+    let total_w: i64 = col_widths_sub
+        .iter()
+        .map(|&w| i64::from(w.max(1)))
+        .sum::<i64>()
+        .max(1);
     let mut body_idx = 0usize;
     out.push_str(
         "<table style=\"width:100%;border-collapse:collapse;border:0pt solid #ffffff;margin:8pt 0 14pt 0;\">",
@@ -338,9 +343,11 @@ fn render_table_html(col_widths_sub: &[i32], rows: &[PlacedRow], kit: &KitSpec, 
                 TableAlign::Center => "center",
                 TableAlign::Left => "left",
             };
-            let w_pt = col_widths_sub.get(ci).map_or(80, |w| w / SUB_PER_PT);
+            let w_pct = col_widths_sub.get(ci).map_or(20, |&w| {
+                ((i64::from(w.max(1)) * 100) / total_w).clamp(8, 80)
+            });
             out.push_str(&format!(
-                "<{tag} style=\"width:{w_pt}pt;text-align:{align};background-color:{bg};border-top:0pt solid {bg};border-left:0pt solid {bg};border-right:0pt solid {bg};border-bottom:{border};padding:6pt 7pt;vertical-align:middle;\"><p dir=\"ltr\" style=\"margin:0;text-align:{align};font-family:{hf};font-size:9.5pt;line-height:1.38;\">"
+                "<{tag} style=\"width:{w_pct}%;text-align:{align};background-color:{bg};border-top:0pt solid {bg};border-left:0pt solid {bg};border-right:0pt solid {bg};border-bottom:{border};padding:6pt 7pt;vertical-align:middle;\"><p dir=\"ltr\" style=\"margin:0;text-align:{align};font-family:{hf};font-size:9.5pt;line-height:1.38;\">"
             ));
             if cell.lines.is_empty() {
                 out.push_str("&#160;");

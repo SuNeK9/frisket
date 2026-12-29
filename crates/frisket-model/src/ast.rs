@@ -14,8 +14,10 @@ pub enum PageSize {
     Letter,
     /// ISO A4 (`210 x 297 mm`).
     A4,
-    /// Wide pageless / landscape target (`1120` Tympan scene units).
+    /// Wide landscape target (`1120` Tympan scene units).
     Wide,
+    /// Google Docs Pageless target (`612 pt` = `816 px` = `816` Tympan units fluid reading width).
+    Pageless,
 }
 
 /// Document frontmatter parsed from `+++ ... +++`.

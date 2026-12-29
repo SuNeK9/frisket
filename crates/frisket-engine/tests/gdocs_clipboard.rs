@@ -94,3 +94,35 @@ Body text.
         "academic papers must separate section numbers with non-breaking spaces"
     );
 }
+
+#[test]
+fn pageless_mode_emits_fluid_percentage_tables() {
+    let src = r#"+++
+title = "Pageless Architecture RFC"
+kit = "frisket"
+page = "pageless"
+kind = "rfc"
++++
+
+# Benchmarks
+
+| Stage | Baseline | Target |
+| --- | ---: | ---: |
+| Ingest | 180~ms | 40~ms |
+"#;
+    let (html, report) = render_source_html_with_assets(src, &AssetMap::default());
+    assert!(
+        report.ok,
+        "pageless report failed: {:?}",
+        report.diagnostics
+    );
+    let html = html.expect("html");
+    assert!(
+        html.contains("<th style=\"width:") && html.contains("%;text-align:"),
+        "tables must emit proportional % widths for Google Docs Pageless mode"
+    );
+    assert!(
+        !html.contains("<th style=\"width:112pt"),
+        "tables must not hardcode narrow fixed pt widths"
+    );
+}
