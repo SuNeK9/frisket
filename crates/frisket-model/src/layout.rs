@@ -1,25 +1,63 @@
-//! Kit specifications and placed-page layout contracts (in exact `1/1280 pt` sub-units).
+//! Kit specifications, rich placed-page layout contracts, and pure asset inputs (`1 pt = 1,280`).
 
+use std::collections::BTreeMap;
+
+use crate::ast::TableAlign;
 use crate::span::BoxRect;
 use serde::{Deserialize, Serialize};
 
-/// Resolved dual-target kit metrics (all sizes in exact sub-units, `1 pt = 1,280`).
+/// Semantic role color swatch matching Tympan's light palette.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
-pub struct KitSpec {
+pub struct RoleColors {
     pub name: String,
-    pub body_font: String,
-    pub heading_font: String,
-    pub mono_font: String,
-    pub math_font: String,
+    pub base_hex: String,
+    pub solid_hex: String,
+    pub wash_hex: String,
+    pub border_hex: String,
+    pub text_hex: String,
+}
+
+/// Font family selections for a dual-target kit (all native in Google Docs and bundled OFL).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct KitFonts {
+    pub body: String,
+    pub heading: String,
+    pub mono: String,
+    pub math: String,
+}
+
+/// Modular typographic scale and heading spacing rhythm (in `1/1280 pt` sub-units).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct KitTypeScale {
     pub body_size_sub: i32,
     pub body_leading_sub: i32,
+    pub mono_size_sub: i32,
+    pub caption_size_sub: i32,
     pub h1_size_sub: i32,
     pub h2_size_sub: i32,
     pub h3_size_sub: i32,
-    pub page_width_sub: i32,
-    pub page_height_sub: i32,
+    pub h1_before_sub: i32,
+    pub h1_after_sub: i32,
+    pub h2_before_sub: i32,
+    pub h2_after_sub: i32,
+    pub h3_before_sub: i32,
+    pub h3_after_sub: i32,
+    pub para_gap_sub: i32,
+}
+
+/// Page dimensions and margins in exact `1/1280 pt` sub-units.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct KitPageMetrics {
+    pub width_sub: i32,
+    pub height_sub: i32,
     pub margin_x_sub: i32,
     pub margin_y_sub: i32,
+}
+
+/// Base neutral + accent color palette.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct KitPalette {
+    pub paper_hex: String,
     pub accent_hex: String,
     pub ink_hex: String,
     pub muted_hex: String,
@@ -27,31 +65,152 @@ pub struct KitSpec {
     pub rule_hex: String,
 }
 
+/// Resolved dual-target kit metrics (all sizes in exact sub-units, `1 pt = 1,280`).
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct KitSpec {
+    pub name: String,
+    pub fonts: KitFonts,
+    pub scale: KitTypeScale,
+    pub page: KitPageMetrics,
+    pub palette: KitPalette,
+    pub roles: BTreeMap<String, RoleColors>,
+}
+
 impl KitSpec {
     /// Printable content box inside page margins.
     #[must_use]
     pub fn content_rect(&self) -> BoxRect {
         BoxRect {
-            x0: self.margin_x_sub,
-            y0: self.margin_y_sub,
-            x1: self.page_width_sub.saturating_sub(self.margin_x_sub),
-            y1: self.page_height_sub.saturating_sub(self.margin_y_sub),
+            x0: self.page.margin_x_sub,
+            y0: self.page.margin_y_sub,
+            x1: self.page.width_sub.saturating_sub(self.page.margin_x_sub),
+            y1: self.page.height_sub.saturating_sub(self.page.margin_y_sub),
         }
     }
+
+    /// Look up a semantic role color swatch, falling back to `slate`.
+    #[must_use]
+    pub fn role(&self, name: &str) -> Option<&RoleColors> {
+        self.roles.get(name).or_else(|| self.roles.get("slate"))
+    }
+}
+
+/// Inline text style for placed runs.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RunStyle {
+    #[default]
+    Regular,
+    Bold,
+    Italic,
+    Code,
+    Math,
+    Link,
+    Badge,
+}
+
+/// A styled run inside a placed line.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct PlacedRun {
+    pub text: String,
+    pub style: RunStyle,
+    pub role: Option<String>,
+    pub width_sub: i32,
+}
+
+/// A single Knuth-Plass broken line with exact horizontal width and vertical bounds.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct PlacedLine {
+    pub text: String,
+    pub runs: Vec<PlacedRun>,
+    pub width_sub: i32,
+    pub y_baseline_sub: i32,
+}
+
+/// A laid-out table cell at an exact column width.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct PlacedCell {
+    pub lines: Vec<PlacedLine>,
+    pub align: TableAlign,
+    pub badge_role: Option<String>,
+}
+
+/// A laid-out table row.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct PlacedRow {
+    pub is_header: bool,
+    pub height_sub: i32,
+    pub cells: Vec<PlacedCell>,
+}
+
+/// Framing mode for raster screenshots and figures.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum FigureFrame {
+    #[default]
+    None,
+    Hairline,
+    Mat,
+}
+
+/// Pre-loaded asset bytes passed into the pure layout/export pipeline by the CLI edge.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct AssetMap {
+    pub pngs: BTreeMap<String, Vec<u8>>,
 }
 
 /// Kind of placed block on a page.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PlacedKind {
-    Heading { level: u8, text: String },
-    Paragraph { text: String },
-    Code { lang: Option<String>, text: String },
-    Math { text: String },
-    Callout { label: String, text: String },
-    Table { rows: usize, cols: usize },
-    Figure { id: Option<String>, caption: String },
-    List { ordered: bool, items: usize },
+    TitleBanner {
+        title: String,
+        subtitle: Option<String>,
+        meta: BTreeMap<String, String>,
+    },
+    Heading {
+        level: u8,
+        number: String,
+        text: String,
+        id: Option<String>,
+    },
+    Paragraph {
+        lines: Vec<PlacedLine>,
+    },
+    Code {
+        lang: Option<String>,
+        lines: Vec<String>,
+    },
+    Math {
+        id: Option<String>,
+        number: Option<String>,
+        body: String,
+    },
+    Callout {
+        role: String,
+        title: String,
+        paragraphs: Vec<Vec<PlacedLine>>,
+    },
+    Table {
+        col_widths_sub: Vec<i32>,
+        pad_x_sub: i32,
+        pad_y_sub: i32,
+        rows: Vec<PlacedRow>,
+    },
+    Figure {
+        id: Option<String>,
+        number: String,
+        src: String,
+        caption: String,
+        img_rect: BoxRect,
+        frame: FigureFrame,
+        png_width_px: Option<u32>,
+        png_height_px: Option<u32>,
+    },
+    List {
+        ordered: bool,
+        items: Vec<Vec<PlacedLine>>,
+    },
     Divider,
 }
 
@@ -64,7 +223,7 @@ pub struct PlacedBlock {
     pub kind: PlacedKind,
 }
 
-/// A finished, kernel-validated placed document ready for export backends.
+/// A finished, kernel-validated placed document ready for PDF / HTML / Google Docs backends.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct PlacedDoc {
     pub title: Option<String>,

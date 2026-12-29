@@ -2,7 +2,7 @@
 rfc: "2026-12-29-pdf-and-html-workbench"
 title: "Native Vector PDF Backend and HTML Diff-Hunk Clipboard Workbench"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - tknawara
 created: 2026-12-29

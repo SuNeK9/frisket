@@ -63,6 +63,14 @@ def calSpecs : List ClaimSpec := [
     theorems := [`Frisket.Kernel.figure_parity_ok_spec],
     total := some `Frisket.Kernel.figure_parity_ok_spec,
     mutants := ["figure-wrong-scale", "figure-allows-zero"] },
+  { fn := `frisket_kernel.typeset.line_fits_measure,
+    theorems := [`Frisket.Kernel.line_fits_measure_spec],
+    total := some `Frisket.Kernel.line_fits_measure_spec,
+    mutants := ["line-allows-overfull", "line-allows-negative"] },
+  { fn := `frisket_kernel.typeset.dpi_ok,
+    theorems := [`Frisket.Kernel.dpi_ok_spec],
+    total := some `Frisket.Kernel.dpi_ok_spec,
+    mutants := ["dpi-wrong-sub-per-inch", "dpi-allows-zero-px"] },
 ]
 
 run_cmd runCalibration `Extracted `Proofs calSpecs

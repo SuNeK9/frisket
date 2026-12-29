@@ -1,11 +1,28 @@
-//! Dual-target editorial kits sharing exact integer sub-units with Tympan.
+//! Dual-target editorial kits sharing exact integer sub-units and OKLab-derived palette with Tympan.
 
 #![forbid(unsafe_code)]
 
+use std::collections::BTreeMap;
+
 use frisket_kernel::{SUB_PER_PT, pt_to_sub};
 use frisket_model::ast::PageSize;
-use frisket_model::diag::{Diagnostic, Severity};
-use frisket_model::layout::KitSpec;
+use frisket_model::diag::{Diagnostic, Fix, Severity};
+use frisket_model::layout::{
+    KitFonts, KitPageMetrics, KitPalette, KitSpec, KitTypeScale, RoleColors,
+};
+use frisket_model::span::Span;
+
+/// Bundled Inter Variable OFL font bytes (exact copy of Tympan's `Inter-Variable.ttf`).
+pub const INTER_REGULAR_TTF: &[u8] =
+    include_bytes!("../../../kits/frisket/fonts/Inter-Variable.ttf");
+
+/// Bundled Inter Italic Variable OFL font bytes.
+pub const INTER_ITALIC_TTF: &[u8] =
+    include_bytes!("../../../kits/frisket/fonts/Inter-Italic-Variable.ttf");
+
+/// Bundled JetBrains Mono Variable OFL font bytes.
+pub const JETBRAINS_MONO_TTF: &[u8] =
+    include_bytes!("../../../kits/frisket/fonts/JetBrainsMono-Variable.ttf");
 
 /// Fonts verified to exist natively in Google Docs (`WeightedFontFamily`) and as OFL `.ttf`s.
 pub const GOOGLE_DOCS_NATIVE_FONTS: &[&str] = &[
@@ -19,58 +36,218 @@ pub const GOOGLE_DOCS_NATIVE_FONTS: &[&str] = &[
     "Noto Sans Math",
 ];
 
-/// Resolve a built-in kit (`frisket` or `editorial`) calibrated to `page`.
+/// Map common non-canonical color words to Tympan/Frisket role names (for tried fixes).
+#[must_use]
+pub fn canonical_color_word(word: &str) -> Option<&'static str> {
+    match word {
+        "purple" | "violet" => Some("iris"),
+        "teal" => Some("cyan"),
+        "navy" => Some("blue"),
+        "grey" | "gray" => Some("slate"),
+        "amber" => Some("orange"),
+        "emerald" => Some("jade"),
+        "crimson" => Some("red"),
+        _ => None,
+    }
+}
+
+/// Check a semantic role name used in a badge or callout; returns `K004` with a tried fix if it is
+/// a known color-word synonym, or `K005` if completely unknown.
+#[must_use]
+pub fn check_role_name(role: &str, kit: &KitSpec, span: Option<Span>) -> Option<Diagnostic> {
+    if kit.roles.contains_key(role)
+        || matches!(role, "note" | "decision" | "warning" | "risk" | "tip")
+    {
+        return None;
+    }
+    if let Some(canon) = canonical_color_word(role) {
+        let fixes = span
+            .map(|s| {
+                vec![Fix {
+                    description: format!("use canonical kit role `{canon}` instead of `{role}`"),
+                    span: s,
+                    replacement: canon.to_owned(),
+                }]
+            })
+            .unwrap_or_default();
+        return Some(Diagnostic {
+            code: "K004".to_owned(),
+            severity: Severity::Error,
+            message: format!("`{role}` is not a kit role; use `{canon}`"),
+            span,
+            fixes,
+        });
+    }
+    Some(Diagnostic {
+        code: "K005".to_owned(),
+        severity: Severity::Error,
+        message: format!("unknown semantic role `{role}`"),
+        span,
+        fixes: Vec::new(),
+    })
+}
+
+/// Deterministic WCAG 2.1 contrast ratio (`1.0..=21.0`) using `libm::pow`.
+#[must_use]
+pub fn wcag_contrast(fg_hex: &str, bg_hex: &str) -> f64 {
+    let l1 = relative_luminance(fg_hex);
+    let l2 = relative_luminance(bg_hex);
+    let (hi, lo) = if l1 >= l2 { (l1, l2) } else { (l2, l1) };
+    (hi + 0.05) / (lo + 0.05)
+}
+
+/// Parse `#RRGGBB` into normalized `(r, g, b)` floats in `0.0..=1.0`.
+#[must_use]
+pub fn parse_hex_rgb(hex: &str) -> (f64, f64, f64) {
+    let h = hex.strip_prefix('#').unwrap_or(hex);
+    if h.len() != 6 {
+        return (0.0, 0.0, 0.0);
+    }
+    let r = u8::from_str_radix(&h[0..2], 16).unwrap_or(0);
+    let g = u8::from_str_radix(&h[2..4], 16).unwrap_or(0);
+    let b = u8::from_str_radix(&h[4..6], 16).unwrap_or(0);
+    (
+        f64::from(r) / 255.0,
+        f64::from(g) / 255.0,
+        f64::from(b) / 255.0,
+    )
+}
+
+fn srgb_to_linear(c: f64) -> f64 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        libm::pow((c + 0.055) / 1.055, 2.4)
+    }
+}
+
+fn relative_luminance(hex: &str) -> f64 {
+    let (r, g, b) = parse_hex_rgb(hex);
+    0.2126 * srgb_to_linear(r) + 0.7152 * srgb_to_linear(g) + 0.0722 * srgb_to_linear(b)
+}
+
+fn default_scale() -> KitTypeScale {
+    KitTypeScale {
+        body_size_sub: 10 * SUB_PER_PT + SUB_PER_PT / 2, // 10.5 pt == Tympan Inter 14
+        body_leading_sub: 15 * SUB_PER_PT + SUB_PER_PT / 2, // 15.5 pt
+        mono_size_sub: 9 * SUB_PER_PT + SUB_PER_PT / 4,  // 9.25 pt (0.88x optical)
+        caption_size_sub: pt_to_sub(9),                  // 9.0 pt == Tympan Inter 12
+        h1_size_sub: pt_to_sub(15),
+        h2_size_sub: 12 * SUB_PER_PT + SUB_PER_PT / 2,
+        h3_size_sub: 10 * SUB_PER_PT + SUB_PER_PT / 2,
+        h1_before_sub: pt_to_sub(22),
+        h1_after_sub: pt_to_sub(8),
+        h2_before_sub: pt_to_sub(16),
+        h2_after_sub: pt_to_sub(6),
+        h3_before_sub: pt_to_sub(12),
+        h3_after_sub: pt_to_sub(4),
+        para_gap_sub: 7 * SUB_PER_PT + SUB_PER_PT / 2,
+    }
+}
+
+fn default_palette() -> KitPalette {
+    KitPalette {
+        paper_hex: "#FFFFFF".to_owned(),
+        accent_hex: "#0B6EF3".to_owned(),
+        ink_hex: "#1D2030".to_owned(),
+        muted_hex: "#454D61".to_owned(),
+        surface_hex: "#F7F8FA".to_owned(),
+        rule_hex: "#D7DBE4".to_owned(),
+    }
+}
+
+fn tympan_light_roles() -> BTreeMap<String, RoleColors> {
+    let entries = [
+        (
+            "blue", "#1E79FF", "#0B6EF3", "#EAF2FF", "#97BDFB", "#163B7A",
+        ),
+        (
+            "jade", "#00A887", "#00866B", "#E6F6F2", "#7FD0BE", "#0E4B3E",
+        ),
+        (
+            "iris", "#6D37DF", "#5A27C8", "#F1ECFC", "#B89EEB", "#3B1E78",
+        ),
+        (
+            "orange", "#ED6F14", "#C25700", "#FDF1E7", "#F0B483", "#6B3004",
+        ),
+        ("red", "#D02940", "#B91C34", "#FCEBED", "#E69AA5", "#6B1422"),
+        (
+            "green", "#247E00", "#377F00", "#EAF5E6", "#95C983", "#1C4F08",
+        ),
+        (
+            "pink", "#D446A1", "#C73EA0", "#FBEBF5", "#E6A1CE", "#6A1D50",
+        ),
+        (
+            "cyan", "#008A99", "#006A76", "#E6F4F6", "#83C4CC", "#0D474F",
+        ),
+        (
+            "slate", "#5F6B85", "#47526B", "#F2F4F8", "#C4CBD8", "#2B3345",
+        ),
+    ];
+    let mut map = BTreeMap::new();
+    for (name, base, solid, wash, border, text) in entries {
+        map.insert(
+            name.to_owned(),
+            RoleColors {
+                name: name.to_owned(),
+                base_hex: base.to_owned(),
+                solid_hex: solid.to_owned(),
+                wash_hex: wash.to_owned(),
+                border_hex: border.to_owned(),
+                text_hex: text.to_owned(),
+            },
+        );
+    }
+    map
+}
+
+/// Resolve a built-in kit (`frisket` or `editorial`) calibrated to `page`, running Google-Docs
+/// native font checks (`K001`) and WCAG contrast verification (`K002`).
 #[must_use]
 pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
     let mut diags = Vec::new();
-    let (page_w, page_h) = match page {
-        PageSize::Letter => (pt_to_sub(612), pt_to_sub(792)), // 8.5 x 11 in
-        PageSize::A4 => (762_048, 1_077_632),                 // 210 x 297 mm
-        PageSize::Wide => (pt_to_sub(984), pt_to_sub(792)),   // 1120 scene units + margins
+    let (width_sub, height_sub) = match page {
+        PageSize::Letter => (pt_to_sub(612), pt_to_sub(792)),
+        PageSize::A4 => (762_048, 1_077_632),
+        PageSize::Wide => (pt_to_sub(984), pt_to_sub(792)),
     };
 
     let spec = match name {
         "editorial" => KitSpec {
             name: "editorial".to_owned(),
-            body_font: "Source Serif 4".to_owned(),
-            heading_font: "Inter".to_owned(),
-            mono_font: "JetBrains Mono".to_owned(),
-            math_font: "Noto Sans Math".to_owned(),
-            body_size_sub: 10 * SUB_PER_PT + SUB_PER_PT / 2, // 10.5 pt
-            body_leading_sub: 15 * SUB_PER_PT + SUB_PER_PT / 2, // 15.5 pt
-            h1_size_sub: pt_to_sub(15),
-            h2_size_sub: 12 * SUB_PER_PT + SUB_PER_PT / 2,
-            h3_size_sub: 10 * SUB_PER_PT + SUB_PER_PT / 2,
-            page_width_sub: page_w,
-            page_height_sub: page_h,
-            margin_x_sub: pt_to_sub(85),
-            margin_y_sub: pt_to_sub(72),
-            accent_hex: "#0B6EF3".to_owned(),
-            ink_hex: "#181B22".to_owned(),
-            muted_hex: "#586070".to_owned(),
-            surface_hex: "#F7F8FA".to_owned(),
-            rule_hex: "#E3E6EE".to_owned(),
+            fonts: KitFonts {
+                body: "Source Serif 4".to_owned(),
+                heading: "Inter".to_owned(),
+                mono: "JetBrains Mono".to_owned(),
+                math: "Noto Sans Math".to_owned(),
+            },
+            scale: default_scale(),
+            page: KitPageMetrics {
+                width_sub,
+                height_sub,
+                margin_x_sub: pt_to_sub(85),
+                margin_y_sub: pt_to_sub(72),
+            },
+            palette: default_palette(),
+            roles: tympan_light_roles(),
         },
         "frisket" => KitSpec {
             name: "frisket".to_owned(),
-            body_font: "Inter".to_owned(),
-            heading_font: "Inter".to_owned(),
-            mono_font: "JetBrains Mono".to_owned(),
-            math_font: "Noto Sans Math".to_owned(),
-            body_size_sub: 10 * SUB_PER_PT + SUB_PER_PT / 2, // 10.5 pt == Tympan Inter 14
-            body_leading_sub: 15 * SUB_PER_PT + SUB_PER_PT / 2, // 15.5 pt
-            h1_size_sub: pt_to_sub(15),
-            h2_size_sub: 12 * SUB_PER_PT + SUB_PER_PT / 2,
-            h3_size_sub: 10 * SUB_PER_PT + SUB_PER_PT / 2,
-            page_width_sub: page_w,
-            page_height_sub: page_h,
-            margin_x_sub: pt_to_sub(72), // 1.0 in -> 468 pt == 624 Tympan units on Letter
-            margin_y_sub: pt_to_sub(72),
-            accent_hex: "#0B6EF3".to_owned(),
-            ink_hex: "#181B22".to_owned(),
-            muted_hex: "#586070".to_owned(),
-            surface_hex: "#F7F8FA".to_owned(),
-            rule_hex: "#E3E6EE".to_owned(),
+            fonts: KitFonts {
+                body: "Inter".to_owned(),
+                heading: "Inter".to_owned(),
+                mono: "JetBrains Mono".to_owned(),
+                math: "Noto Sans Math".to_owned(),
+            },
+            scale: default_scale(),
+            page: KitPageMetrics {
+                width_sub,
+                height_sub,
+                margin_x_sub: pt_to_sub(72),
+                margin_y_sub: pt_to_sub(72),
+            },
+            palette: default_palette(),
+            roles: tympan_light_roles(),
         },
         other => {
             diags.push(Diagnostic {
@@ -86,11 +263,16 @@ pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
         }
     };
 
+    verify_kit_invariants(&spec, &mut diags);
+    (spec, diags)
+}
+
+fn verify_kit_invariants(spec: &KitSpec, diags: &mut Vec<Diagnostic>) {
     for font in [
-        &spec.body_font,
-        &spec.heading_font,
-        &spec.mono_font,
-        &spec.math_font,
+        &spec.fonts.body,
+        &spec.fonts.heading,
+        &spec.fonts.mono,
+        &spec.fonts.math,
     ] {
         if !GOOGLE_DOCS_NATIVE_FONTS.contains(&font.as_str()) {
             diags.push(Diagnostic {
@@ -103,5 +285,80 @@ pub fn resolve_kit(name: &str, page: PageSize) -> (KitSpec, Vec<Diagnostic>) {
         }
     }
 
-    (spec, diags)
+    let pairs = [
+        (
+            "ink/paper",
+            spec.palette.ink_hex.as_str(),
+            spec.palette.paper_hex.as_str(),
+            7.0,
+        ),
+        (
+            "muted/paper",
+            spec.palette.muted_hex.as_str(),
+            spec.palette.paper_hex.as_str(),
+            4.5,
+        ),
+        (
+            "ink/surface",
+            spec.palette.ink_hex.as_str(),
+            spec.palette.surface_hex.as_str(),
+            7.0,
+        ),
+    ];
+    for (label, fg, bg, min_ratio) in pairs {
+        let ratio = wcag_contrast(fg, bg);
+        if ratio < min_ratio {
+            diags.push(Diagnostic {
+                code: "K002".to_owned(),
+                severity: Severity::Error,
+                message: format!(
+                    "kit contrast `{label}` is {ratio:.2}:1 (needs >= {min_ratio:.1}:1)"
+                ),
+                span: None,
+                fixes: Vec::new(),
+            });
+        }
+    }
+    for (rname, swatch) in &spec.roles {
+        let ratio = wcag_contrast(&swatch.text_hex, &swatch.wash_hex);
+        if ratio < 4.5 {
+            diags.push(Diagnostic {
+                code: "K002".to_owned(),
+                severity: Severity::Error,
+                message: format!(
+                    "role `{rname}` contrast text/wash is {ratio:.2}:1 (needs >= 4.5:1)"
+                ),
+                span: None,
+                fixes: Vec::new(),
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn builtin_kits_pass_all_font_and_contrast_checks() {
+        for kit_name in ["frisket", "editorial"] {
+            let (spec, diags) = resolve_kit(kit_name, PageSize::Letter);
+            assert!(diags.is_empty(), "kit {kit_name} failed checks: {diags:?}");
+            assert!(wcag_contrast(&spec.palette.ink_hex, &spec.palette.paper_hex) > 14.0);
+            for (name, swatch) in &spec.roles {
+                let c = wcag_contrast(&swatch.text_hex, &swatch.wash_hex);
+                assert!(c >= 6.0, "role {name} wash contrast too low: {c:.2}");
+            }
+        }
+    }
+
+    #[test]
+    fn color_word_offers_canonical_fix() {
+        let (spec, _) = resolve_kit("frisket", PageSize::Letter);
+        let d = check_role_name("purple", &spec, Some(Span { lo: 10, hi: 16 }))
+            .expect("purple should produce K004");
+        assert_eq!(d.code, "K004");
+        assert_eq!(d.fixes[0].replacement, "iris");
+        assert!(check_role_name("iris", &spec, None).is_none());
+    }
 }

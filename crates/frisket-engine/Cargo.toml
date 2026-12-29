@@ -18,3 +18,7 @@ frisket-diff = { workspace = true }
 frisket-export-pdf = { workspace = true }
 frisket-export-gdocs = { workspace = true }
 frisket-export-html = { workspace = true }
+tauten = { workspace = true }
+
+[dev-dependencies]
+png = { workspace = true }

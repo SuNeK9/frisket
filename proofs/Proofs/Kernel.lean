@@ -166,4 +166,32 @@ theorem figure_parity_ok_spec (scene_w placed_w : I32) :
   unfold typeset.figure_parity_ok MAX_SCENE SUB_PER_SCENE
   step*
 
+theorem line_fits_measure_spec (line_w measure : I32) :
+    typeset.line_fits_measure line_w measure ⦃ b =>
+      (b = true ↔ 0 ≤ line_w.val ∧ 0 < measure.val ∧ line_w.val ≤ measure.val) ⦄ := by
+  unfold typeset.line_fits_measure
+  step*
+
+theorem dpi_ok_spec (px_w placed_w min_dpi : I64) :
+    typeset.dpi_ok px_w placed_w min_dpi ⦃ b =>
+      (b = true ↔ 0 < px_w.val ∧ px_w.val ≤ 65536 ∧
+        0 < placed_w.val ∧ placed_w.val ≤ 536870912 ∧
+        0 < min_dpi.val ∧ min_dpi.val ≤ 2400 ∧
+        min_dpi.val * placed_w.val ≤ px_w.val * 92160) ⦄ := by
+  unfold typeset.dpi_ok typeset.MAX_ASSET_PX typeset.MAX_PLACED_I64
+    typeset.MAX_DPI typeset.SUB_PER_INCH_I64
+  step*
+  · have : (0 : Int) ≤ min_dpi.val * placed_w.val := by
+      have : (0 : Int) ≤ min_dpi.val := by scalar_tac
+      have : (0 : Int) ≤ placed_w.val := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have : min_dpi.val * placed_w.val ≤ 2400 * 536870912 := by
+      have : (0 : Int) ≤ min_dpi.val := by scalar_tac
+      have : min_dpi.val ≤ 2400 := by scalar_tac
+      have : (0 : Int) ≤ placed_w.val := by scalar_tac
+      have : placed_w.val ≤ 536870912 := by scalar_tac
+      nlinarith
+    scalar_tac
+
 end Frisket.Kernel

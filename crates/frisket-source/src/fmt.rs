@@ -11,7 +11,15 @@ use frisket_model::ast::{
 #[must_use]
 pub fn fmt_document(doc: &Document) -> String {
     let mut out = String::new();
-    let fm = &doc.frontmatter;
+    fmt_frontmatter(&doc.frontmatter, &mut out);
+    for block in &doc.blocks {
+        out.push('\n');
+        fmt_block(block, &mut out);
+    }
+    out
+}
+
+fn fmt_frontmatter(fm: &frisket_model::ast::Frontmatter, out: &mut String) {
     out.push_str("+++\n");
     if let Some(title) = &fm.title {
         out.push_str(&format!("title = {}\n", quote_str(title)));
@@ -36,89 +44,28 @@ pub fn fmt_document(doc: &Document) -> String {
         }
     }
     out.push_str("+++\n");
-
-    for block in &doc.blocks {
-        out.push('\n');
-        fmt_block(block, &mut out);
-    }
-    out
 }
 
 fn fmt_block(block: &Block, out: &mut String) {
     match &block.kind {
         BlockKind::Heading { level, id, inlines } => {
-            for _ in 0..*level {
-                out.push('#');
-            }
-            out.push(' ');
-            fmt_inlines(inlines, out);
-            if let Some(id_str) = id {
-                out.push_str(&format!(" {{#{id_str}}}"));
-            }
-            out.push('\n');
+            fmt_heading(*level, id.as_deref(), inlines, out)
         }
         BlockKind::Paragraph { inlines } => {
             fmt_inlines(inlines, out);
             out.push('\n');
         }
         BlockKind::CodeFence { lang, attrs, code } => {
-            out.push_str("```");
-            if let Some(l) = lang {
-                out.push_str(l);
-            }
-            if !attrs.is_empty() {
-                out.push(' ');
-                fmt_attrs(attrs, out);
-            }
-            out.push('\n');
-            if !code.is_empty() {
-                out.push_str(code);
-                out.push('\n');
-            }
-            out.push_str("```\n");
+            fmt_code_fence(lang.as_deref(), attrs, code, out)
         }
-        BlockKind::MathBlock { id, body } => {
-            out.push_str("$$");
-            if let Some(id_str) = id {
-                out.push_str(&format!(" {{#{id_str}}}"));
-            }
-            out.push('\n');
-            if !body.is_empty() {
-                out.push_str(body);
-                out.push('\n');
-            }
-            out.push_str("$$\n");
-        }
+        BlockKind::MathBlock { id, body } => fmt_math_block(id.as_deref(), body, out),
         BlockKind::Container {
             kind,
             id,
             attrs,
             children,
         } => {
-            let k = match kind {
-                ContainerKind::Callout => "callout",
-                ContainerKind::Theorem => "theorem",
-                ContainerKind::Lemma => "lemma",
-                ContainerKind::Proof => "proof",
-                ContainerKind::Decision => "decision",
-                ContainerKind::FigureGrid => "figure-grid",
-            };
-            out.push_str(&format!("::: {k}"));
-            if let Some(id_str) = id {
-                out.push_str(&format!(" {id_str}"));
-            }
-            if !attrs.is_empty() {
-                out.push(' ');
-                fmt_attrs(attrs, out);
-            }
-            out.push('\n');
-            for (idx, child) in children.iter().enumerate() {
-                if idx > 0 {
-                    out.push('\n');
-                }
-                fmt_block(child, out);
-            }
-            out.push_str(":::\n");
+            fmt_container(*kind, id.as_deref(), attrs, children, out);
         }
         BlockKind::Leaf {
             kind,
@@ -126,62 +73,161 @@ fn fmt_block(block: &Block, out: &mut String) {
             attrs,
             body,
         } => {
-            let k = match kind {
-                LeafKind::Figure => "figure",
-                LeafKind::Asset => "asset",
-                LeafKind::Divider => "divider",
-                LeafKind::Table => "table",
-            };
-            out.push_str(&format!("::: {k}"));
-            if let Some(id_str) = id {
-                out.push_str(&format!(" {id_str}"));
-            }
-            if !attrs.is_empty() {
-                out.push(' ');
-                fmt_attrs(attrs, out);
-            }
-            out.push('\n');
-            if *kind == LeafKind::Table {
-                if let Some(b) = body {
-                    out.push_str(b);
-                    if !b.ends_with('\n') {
-                        out.push('\n');
-                    }
-                }
-                out.push_str(":::\n");
-            }
+            fmt_leaf(*kind, id.as_deref(), attrs, body.as_deref(), out);
         }
         BlockKind::PipeTable {
             headers,
             aligns,
             rows,
-        } => {
-            fmt_pipe_row(headers, out);
-            out.push('|');
-            for align in aligns {
-                let s = match align {
-                    TableAlign::Left => " --- |",
-                    TableAlign::Center => " :---: |",
-                    TableAlign::Right => " ---: |",
-                };
-                out.push_str(s);
-            }
+        } => fmt_pipe_table(headers, aligns, rows, out),
+        BlockKind::List { ordered, items } => fmt_list(*ordered, items, out),
+    }
+}
+
+fn fmt_heading(level: u8, id: Option<&str>, inlines: &[Inline], out: &mut String) {
+    for _ in 0..level {
+        out.push('#');
+    }
+    out.push(' ');
+    fmt_inlines(inlines, out);
+    if let Some(id_str) = id {
+        out.push_str(&format!(" {{#{id_str}}}"));
+    }
+    out.push('\n');
+}
+
+fn fmt_code_fence(
+    lang: Option<&str>,
+    attrs: &BTreeMap<String, AttrValue>,
+    code: &str,
+    out: &mut String,
+) {
+    out.push_str("```");
+    if let Some(l) = lang {
+        out.push_str(l);
+    }
+    if !attrs.is_empty() {
+        out.push(' ');
+        fmt_attrs(attrs, out);
+    }
+    out.push('\n');
+    if !code.is_empty() {
+        out.push_str(code);
+        out.push('\n');
+    }
+    out.push_str("```\n");
+}
+
+fn fmt_math_block(id: Option<&str>, body: &str, out: &mut String) {
+    out.push_str("$$");
+    if let Some(id_str) = id {
+        out.push_str(&format!(" {{#{id_str}}}"));
+    }
+    out.push('\n');
+    if !body.is_empty() {
+        out.push_str(body);
+        out.push('\n');
+    }
+    out.push_str("$$\n");
+}
+
+fn fmt_container(
+    kind: ContainerKind,
+    id: Option<&str>,
+    attrs: &BTreeMap<String, AttrValue>,
+    children: &[Block],
+    out: &mut String,
+) {
+    let k = match kind {
+        ContainerKind::Callout => "callout",
+        ContainerKind::Theorem => "theorem",
+        ContainerKind::Lemma => "lemma",
+        ContainerKind::Proof => "proof",
+        ContainerKind::Decision => "decision",
+        ContainerKind::FigureGrid => "figure-grid",
+    };
+    out.push_str(&format!("::: {k}"));
+    if let Some(id_str) = id {
+        out.push_str(&format!(" {id_str}"));
+    }
+    if !attrs.is_empty() {
+        out.push(' ');
+        fmt_attrs(attrs, out);
+    }
+    out.push('\n');
+    for (idx, child) in children.iter().enumerate() {
+        if idx > 0 {
             out.push('\n');
-            for row in rows {
-                fmt_pipe_row(row, out);
-            }
         }
-        BlockKind::List { ordered, items } => {
-            for (idx, item) in items.iter().enumerate() {
-                if *ordered {
-                    out.push_str(&format!("{}. ", idx + 1));
-                } else {
-                    out.push_str("- ");
-                }
-                fmt_inlines(item, out);
+        fmt_block(child, out);
+    }
+    out.push_str(":::\n");
+}
+
+fn fmt_leaf(
+    kind: LeafKind,
+    id: Option<&str>,
+    attrs: &BTreeMap<String, AttrValue>,
+    body: Option<&str>,
+    out: &mut String,
+) {
+    let k = match kind {
+        LeafKind::Figure => "figure",
+        LeafKind::Asset => "asset",
+        LeafKind::Divider => "divider",
+        LeafKind::Table => "table",
+    };
+    out.push_str(&format!("::: {k}"));
+    if let Some(id_str) = id {
+        out.push_str(&format!(" {id_str}"));
+    }
+    if !attrs.is_empty() {
+        out.push(' ');
+        fmt_attrs(attrs, out);
+    }
+    out.push('\n');
+    if kind == LeafKind::Table {
+        if let Some(b) = body {
+            out.push_str(b);
+            if !b.ends_with('\n') {
                 out.push('\n');
             }
         }
+        out.push_str(":::\n");
+    }
+}
+
+fn fmt_pipe_table(
+    headers: &[Vec<Inline>],
+    aligns: &[TableAlign],
+    rows: &[Vec<Vec<Inline>>],
+    out: &mut String,
+) {
+    fmt_pipe_row(headers, out);
+    out.push('|');
+    for align in aligns {
+        let s = match align {
+            TableAlign::Left => " --- |",
+            TableAlign::Center => " :---: |",
+            TableAlign::Right => " ---: |",
+        };
+        out.push_str(s);
+    }
+    out.push('\n');
+    for row in rows {
+        fmt_pipe_row(row, out);
+    }
+}
+
+fn fmt_list(ordered: bool, items: &[Vec<Inline>], out: &mut String) {
+    for (idx, item) in items.iter().enumerate() {
+        if ordered {
+            out.push_str(&format!("{}. ", idx + 1));
+        } else {
+            out.push_str("- ");
+        }
+        fmt_inlines(item, out);
+        out.push('\n');
     }
 }
 
@@ -216,14 +262,7 @@ fn fmt_attrs(attrs: &BTreeMap<String, AttrValue>, out: &mut String) {
 fn fmt_inlines(inlines: &[Inline], out: &mut String) {
     for inline in inlines {
         match inline {
-            Inline::Text(t) => {
-                for ch in t.chars() {
-                    if matches!(ch, '\\' | '*' | '`' | '$' | '[' | '~') {
-                        out.push('\\');
-                    }
-                    out.push(ch);
-                }
-            }
+            Inline::Text(t) => fmt_escaped_text(t, out),
             Inline::Nbsp => out.push('~'),
             Inline::Strong(inner) => {
                 out.push_str("**");
@@ -269,10 +308,17 @@ fn fmt_inlines(inlines: &[Inline], out: &mut String) {
                 };
                 out.push_str(&format!("@{ns_s}:{id}"));
             }
-            Inline::FootnoteRef { id, .. } => {
-                out.push_str(&format!("[^{id}]"));
-            }
+            Inline::FootnoteRef { id, .. } => out.push_str(&format!("[^{id}]")),
         }
+    }
+}
+
+fn fmt_escaped_text(t: &str, out: &mut String) {
+    for ch in t.chars() {
+        if matches!(ch, '\\' | '*' | '`' | '$' | '[' | '~') {
+            out.push('\\');
+        }
+        out.push(ch);
     }
 }
 
@@ -330,7 +376,6 @@ We replace polling with an event-driven queue.
         let (doc2, diags2) = parse_document(&formatted);
         assert!(diags2.is_empty(), "reparse diags: {diags2:?}");
         let doc2 = doc2.expect("reparsed document");
-        // Compare formatted canonical representations (byte spans differ only by formatting whitespace).
         assert_eq!(formatted, fmt_document(&doc2));
     }
 

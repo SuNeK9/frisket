@@ -1,0 +1,37 @@
+{
+  "format_version": 1,
+  "by_crate": {
+    "frisket": [
+      "fs.read",
+      "fs.write",
+      "env"
+    ],
+    "frisket_diff": [],
+    "frisket_engine": [],
+    "frisket_export_gdocs": [],
+    "frisket_export_html": [],
+    "frisket_export_pdf": [],
+    "frisket_kernel": [],
+    "frisket_kit": [],
+    "frisket_layout": [],
+    "frisket_model": [],
+    "frisket_source": []
+  },
+  "by_component": {
+    "frisket": [
+      "fs.read",
+      "fs.write",
+      "env"
+    ],
+    "frisket_diff": [],
+    "frisket_engine": [],
+    "frisket_export_gdocs": [],
+    "frisket_export_html": [],
+    "frisket_export_pdf": [],
+    "frisket_kernel": [],
+    "frisket_kit": [],
+    "frisket_layout": [],
+    "frisket_model": [],
+    "frisket_source": []
+  }
+}

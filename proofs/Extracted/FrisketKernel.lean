@@ -622,4 +622,66 @@ def typeset.figure_parity_ok
       else let i ← scene_w * SUB_PER_SCENE
            ok (i = placed_w)
 
+/-- [frisket_kernel::typeset::line_fits_measure]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 118:0-123:1
+    Visibility: public -/
+def typeset.line_fits_measure
+  (line_w : Std.I32) (measure : Std.I32) : Result Bool := do
+  if line_w < 0#i32
+  then ok false
+  else if measure <= 0#i32
+       then ok false
+       else ok (line_w <= measure)
+
+/-- [frisket_kernel::typeset::MAX_ASSET_PX]
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 126:0-126:37
+    Visibility: public -/
+@[global_simps, irreducible] def typeset.MAX_ASSET_PX : Std.I64 := 65536#i64
+
+/-- [frisket_kernel::typeset::MAX_DPI]
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 128:0-128:31
+    Visibility: public -/
+@[global_simps, irreducible] def typeset.MAX_DPI : Std.I64 := 2400#i64
+
+/-- [frisket_kernel::typeset::SUB_PER_INCH_I64]
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 130:0-130:41
+    Visibility: public -/
+@[global_simps, irreducible]
+def typeset.SUB_PER_INCH_I64 : Std.I64 := 92160#i64
+
+/-- [frisket_kernel::typeset::MAX_PLACED_I64]
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 132:0-132:44
+    Visibility: public -/
+@[global_simps, irreducible]
+def typeset.MAX_PLACED_I64 : Std.I64 := 536870912#i64
+
+/-- [frisket_kernel::typeset::dpi_ok]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 137:0-157:1
+    Visibility: public -/
+def typeset.dpi_ok
+  (px_w : Std.I64) (placed_w_sub : Std.I64) (min_dpi : Std.I64) :
+  Result Bool
+  := do
+  if px_w <= 0#i64
+  then ok false
+  else
+    if px_w > typeset.MAX_ASSET_PX
+    then ok false
+    else
+      if placed_w_sub <= 0#i64
+      then ok false
+      else
+        if placed_w_sub > typeset.MAX_PLACED_I64
+        then ok false
+        else
+          if min_dpi <= 0#i64
+          then ok false
+          else
+            if min_dpi > typeset.MAX_DPI
+            then ok false
+            else
+              let i ← px_w * typeset.SUB_PER_INCH_I64
+              let i1 ← min_dpi * placed_w_sub
+              ok (i >= i1)
+
 end frisket_kernel

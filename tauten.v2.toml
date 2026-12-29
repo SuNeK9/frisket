@@ -1,9 +1,9 @@
-# tauten 2.0 configuration for the Frisket workspace (v2.0.3).
+# tauten 2.1.0 configuration for the Frisket workspace.
 #
 # All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
 # locked to `effects = []`. Stage crates are forbidden from depending on one
 # another (Hard Rule 3); only `frisket-engine` wires stages together and only
-# `frisket` touches files.
+# `frisket` touches files via narrow `tauten::cap` handles minted in `#[tauten::startup]`.
 
 [components.frisket_kernel]
 match = ["frisket_kernel"]
@@ -78,15 +78,23 @@ allowed_deps = [
 deny_join_handle_drop = true
 deny_extern_c_unwind = true
 
+[startup]
+enabled = true
+deny_test_mocks_in_prod = true
+
 [persisted]
 lock_file = "tauten-persisted.lock"
-types = [
-  "frisket_model::diag::Report",
-  "frisket_model::patch::PatchBundle",
-  "frisket_model::patch::LiveSnapshot",
-]
 
 [modules]
 cycle_warn_lines = 10000
 cycle_warn_share = 0.50
 require_component_coverage = true
+
+[structure]
+max_cognitive_complexity = 40
+max_nesting_depth = 4
+max_file_prod_sloc = 450
+max_struct_fields = 15
+max_enum_variants = 12
+max_inherent_methods = 12
+deny_panics = true

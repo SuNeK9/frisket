@@ -13,3 +13,4 @@ frisket-engine = { workspace = true }
 frisket-kernel = { workspace = true }
 frisket-model = { workspace = true }
 serde_json = { workspace = true }
+tauten = { workspace = true }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end proof gate for Frisket (tauten 2.0 / v2.0.3):
+# End-to-end proof gate for Frisket (tauten 2.1 / v2.1.0):
 # 1. Charon + Aeneas extraction of crates/frisket-kernel with -abort-on-error
 #    and zero-drift check against proofs/Extracted/.
 # 2. `lake build TautenMachine.Calibrate Extracted Proofs Audit` (full axiom
@@ -36,7 +36,7 @@ if ! diff -ru "$ROOT/proofs/Extracted" "$EXTRACT_OUT"; then
   exit 1
 fi
 
-LAKE_CACHE="${FRISKET_LAKE_CACHE:-$TMP_DIR/lake-cache}"
+LAKE_CACHE="${TAUTEN_LAKE_CACHE:-${FRISKET_LAKE_CACHE:-$TMP_DIR/lake-cache}}"
 mkdir -p "$LAKE_CACHE/packages" "$LAKE_CACHE/build"
 if [[ -d /work/proofs/.lake/packages ]]; then
   for pkg in /work/proofs/.lake/packages/*; do

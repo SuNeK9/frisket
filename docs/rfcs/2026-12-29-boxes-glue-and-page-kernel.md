@@ -2,7 +2,7 @@
 rfc: "2026-12-29-boxes-glue-and-page-kernel"
 title: "Boxes-and-Glue Layout, Table Solver, and Lean-4 Page Kernel"
 status: accepted
-implementation: in-progress
+implementation: partial
 authors:
   - tknawara
 created: 2026-12-29

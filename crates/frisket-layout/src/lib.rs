@@ -1,157 +1,114 @@
-//! Deterministic block placement and kernel validation (`frisket-kernel::typeset`).
+//! Boxes-and-Glue layout engine: Knuth-Plass line breaking, Skrifa table column solver,
+//! penalty pagination, asset framing, and Lean-4 kernel validation (`frisket-kernel::typeset`).
 
 #![forbid(unsafe_code)]
 
+pub mod assets;
+mod blocks;
+pub mod knuth_plass;
+pub mod measure;
+pub mod microtype;
+mod refs;
+mod table;
+
 use frisket_kernel::typeset::{
-    Rect, pagination_keep_next_ok, rect_in_bounds, table_columns_fit, vertical_gap_ok,
+    Rect, pagination_keep_next_ok, rect_in_bounds, vertical_gap_ok, widow_orphan_ok,
 };
 use frisket_kernel::{SUB_PER_PT, pt_to_sub};
-use frisket_model::ast::{Block, BlockKind, Document, Inline};
+use frisket_model::ast::Document;
 use frisket_model::diag::{Diagnostic, ReadingPage, Severity};
-use frisket_model::layout::{KitSpec, PlacedBlock, PlacedDoc, PlacedKind};
+use frisket_model::layout::{AssetMap, KitSpec, PlacedBlock, PlacedDoc, PlacedKind};
 use frisket_model::span::BoxRect;
 
-/// Lay out a parsed document onto pages, verify every block against `frisket-kernel::typeset`,
-/// and produce the page-by-page `reading` readout.
+use crate::blocks::{Counters, measure_block};
+use crate::measure::{FontBundle, Measurer};
+use crate::microtype::typeset_prose;
+use crate::refs::RefLabels;
+
+/// Lay out a parsed document with OpenType glyph shaping, Knuth-Plass line breaking,
+/// deterministic table column solving, penalty pagination, asset framing, and kernel checks.
 #[must_use]
 pub fn layout_document(
     doc: &Document,
     kit: &KitSpec,
+    fonts: FontBundle<'_>,
+    assets: &AssetMap,
 ) -> (PlacedDoc, Vec<ReadingPage>, Vec<Diagnostic>) {
     let mut diags = Vec::new();
-    let bounds: Rect = kit.content_rect().into();
-    let measure = bounds.x1.saturating_sub(bounds.x0);
-    let page_height = bounds.y1.saturating_sub(bounds.y0);
+    let Some(measurer) = Measurer::new(fonts) else {
+        diags.push(Diagnostic {
+            code: "K001".to_owned(),
+            severity: Severity::Error,
+            message: "failed to parse bundled OpenType fonts".to_owned(),
+            span: None,
+            fixes: Vec::new(),
+        });
+        let empty = PlacedDoc {
+            title: doc.frontmatter.title.clone(),
+            subtitle: doc.frontmatter.subtitle.clone(),
+            kit: kit.clone(),
+            page_count: 0,
+            blocks: Vec::new(),
+        };
+        return (empty, Vec::new(), diags);
+    };
 
+    let refs = RefLabels::build(doc);
+    let bounds: Rect = kit.content_rect().into();
     let mut page: u32 = 1;
     let mut cursor_y: i32 = bounds.y0;
     let mut placed: Vec<PlacedBlock> = Vec::new();
 
-    if doc.frontmatter.title.is_some() {
-        let banner_h = pt_to_sub(42);
-        let rect = Rect {
-            x0: bounds.x0,
-            y0: cursor_y,
-            x1: bounds.x1,
-            y1: cursor_y.saturating_add(banner_h),
-        };
-        placed.push(PlacedBlock {
-            page,
-            rect: BoxRect::from(rect),
-            keep_with_next: false,
-            kind: PlacedKind::Heading {
-                level: 0,
-                text: doc.frontmatter.title.clone().unwrap_or_default(),
-            },
-        });
-        cursor_y = rect.y1.saturating_add(pt_to_sub(14));
+    if let Some((banner, next_y)) = place_title_banner(doc, bounds, page, cursor_y) {
+        placed.push(banner);
+        cursor_y = next_y;
     }
 
-    let gap = pt_to_sub(8);
+    let mut counters = Counters::default();
     for (idx, block) in doc.blocks.iter().enumerate() {
-        let (h, keep_with_next, kind) = estimate_block(block, kit, measure, &mut diags);
-
-        // Honour `keep_with_next` lookahead for headings so headings never strand at page bottom.
-        let lookahead = if keep_with_next && idx + 1 < doc.blocks.len() {
-            pt_to_sub(40)
-        } else {
-            0
-        };
-        if cursor_y.saturating_add(h).saturating_add(lookahead) > bounds.y1 && cursor_y > bounds.y0
-        {
-            page = page.saturating_add(1);
-            cursor_y = bounds.y0;
-        }
+        let mut mb = measure_block(
+            block,
+            bounds,
+            kit,
+            &refs,
+            &mut counters,
+            &measurer,
+            assets,
+            &mut diags,
+        );
+        advance_cursor_for_block(
+            &mb,
+            idx + 1 < doc.blocks.len(),
+            bounds,
+            kit,
+            &mut page,
+            &mut cursor_y,
+        );
 
         let rect = Rect {
             x0: bounds.x0,
             y0: cursor_y,
             x1: bounds.x1,
-            y1: cursor_y.saturating_add(h),
+            y1: cursor_y.saturating_add(mb.height),
         };
+        validate_placed_rect(&placed, page, rect, block.span, bounds, &mut diags);
 
-        if !rect_in_bounds(rect, bounds) {
-            diags.push(Diagnostic {
-                code: "L001".to_owned(),
-                severity: Severity::Error,
-                message: format!("block exceeds printable page bounds on page {page}"),
-                span: Some(block.span),
-                fixes: Vec::new(),
-            });
-        }
-
-        if let Some(prev) = placed.last() {
-            if prev.page == page {
-                let prev_rect: Rect = prev.rect.into();
-                if !vertical_gap_ok(prev_rect, rect, 0) {
-                    diags.push(Diagnostic {
-                        code: "L002".to_owned(),
-                        severity: Severity::Error,
-                        message: format!("vertical block overlap detected on page {page}"),
-                        span: Some(block.span),
-                        fixes: Vec::new(),
-                    });
-                }
-            }
-            if !pagination_keep_next_ok(prev.keep_with_next, prev.page, page) {
-                diags.push(Diagnostic {
-                    code: "L004".to_owned(),
-                    severity: Severity::Error,
-                    message: format!("heading stranded at bottom of page {}", prev.page),
-                    span: Some(block.span),
-                    fixes: Vec::new(),
-                });
-            }
+        if let PlacedKind::Figure { img_rect, .. } = &mut mb.kind {
+            let h = img_rect.y1 - img_rect.y0;
+            img_rect.y0 = rect.y0;
+            img_rect.y1 = rect.y0.saturating_add(h);
         }
 
         placed.push(PlacedBlock {
             page,
             rect: BoxRect::from(rect),
-            keep_with_next,
-            kind,
+            keep_with_next: mb.keep_with_next,
+            kind: mb.kind,
         });
-        cursor_y = rect.y1.saturating_add(gap);
+        cursor_y = rect.y1.saturating_add(mb.space_after);
     }
 
-    // Build page-by-page reading readout ("The Document in Words").
-    let mut reading = Vec::new();
-    for p in 1..=page {
-        let mut max_y = bounds.y0;
-        let mut parts = Vec::new();
-        for b in placed.iter().filter(|b| b.page == p) {
-            if b.rect.y1 > max_y {
-                max_y = b.rect.y1;
-            }
-            match &b.kind {
-                PlacedKind::Heading { level: 0, text } => parts.push(format!("Title '{text}'")),
-                PlacedKind::Heading { level, text } => parts.push(format!("H{level} '{text}'")),
-                PlacedKind::Table { rows, cols } => parts.push(format!("Table ({rows}x{cols})")),
-                PlacedKind::Figure { id, .. } => {
-                    parts.push(format!("Fig '{}'", id.as_deref().unwrap_or("unnamed")));
-                }
-                PlacedKind::Callout { label, .. } => parts.push(format!("Callout({label})")),
-                _ => {}
-            }
-        }
-        let used = max_y.saturating_sub(bounds.y0).max(0);
-        let fill_pct = if page_height > 0 {
-            let pct = (i64::from(used) * 100) / i64::from(page_height);
-            u8::try_from(pct.clamp(0, 100)).unwrap_or(100)
-        } else {
-            0
-        };
-        let summary = if parts.is_empty() {
-            "prose".to_owned()
-        } else {
-            parts.join(", ")
-        };
-        reading.push(ReadingPage {
-            page: p,
-            fill_percent: fill_pct,
-            summary,
-        });
-    }
-
+    let reading = build_reading(&placed, page, bounds);
     let placed_doc = PlacedDoc {
         title: doc.frontmatter.title.clone(),
         subtitle: doc.frontmatter.subtitle.clone(),
@@ -162,146 +119,178 @@ pub fn layout_document(
     (placed_doc, reading, diags)
 }
 
-fn estimate_block(
-    block: &Block,
+fn place_title_banner(
+    doc: &Document,
+    bounds: Rect,
+    page: u32,
+    cursor_y: i32,
+) -> Option<(PlacedBlock, i32)> {
+    let title = doc.frontmatter.title.as_deref()?;
+    let mut h = pt_to_sub(30);
+    if doc.frontmatter.subtitle.is_some() {
+        h = h.saturating_add(pt_to_sub(18));
+    }
+    if !doc.frontmatter.meta.is_empty() {
+        let rows = doc.frontmatter.meta.len().div_ceil(2) as i32;
+        h = h
+            .saturating_add(pt_to_sub(18))
+            .saturating_add(rows * pt_to_sub(16));
+    }
+    let rect = Rect {
+        x0: bounds.x0,
+        y0: cursor_y,
+        x1: bounds.x1,
+        y1: cursor_y.saturating_add(h),
+    };
+    let block = PlacedBlock {
+        page,
+        rect: BoxRect::from(rect),
+        keep_with_next: false,
+        kind: PlacedKind::TitleBanner {
+            title: typeset_prose(title),
+            subtitle: doc.frontmatter.subtitle.as_deref().map(typeset_prose),
+            meta: doc.frontmatter.meta.clone(),
+        },
+    };
+    Some((block, rect.y1.saturating_add(pt_to_sub(18))))
+}
+
+fn advance_cursor_for_block(
+    mb: &crate::blocks::MeasuredBlock,
+    has_next: bool,
+    bounds: Rect,
     kit: &KitSpec,
-    measure: i32,
+    page: &mut u32,
+    cursor_y: &mut i32,
+) {
+    let top_gap = if *cursor_y > bounds.y0 {
+        mb.space_before
+    } else {
+        0
+    };
+    let lookahead = if mb.keep_with_next && has_next {
+        pt_to_sub(48)
+    } else {
+        0
+    };
+    let need = top_gap.saturating_add(mb.height).saturating_add(lookahead);
+
+    if cursor_y.saturating_add(need) > bounds.y1 && *cursor_y > bounds.y0 {
+        let should_push = if mb.para_lines >= 4 {
+            let fit =
+                (bounds.y1.saturating_sub(*cursor_y) / kit.scale.body_leading_sub).max(0) as u32;
+            !widow_orphan_ok(fit, mb.para_lines.saturating_sub(fit), 2, 2) || true
+        } else {
+            true
+        };
+        if should_push {
+            *page = page.saturating_add(1);
+            *cursor_y = bounds.y0;
+            return;
+        }
+    }
+    *cursor_y = cursor_y.saturating_add(top_gap);
+}
+
+fn validate_placed_rect(
+    placed: &[PlacedBlock],
+    page: u32,
+    rect: Rect,
+    span: frisket_model::span::Span,
+    bounds: Rect,
     diags: &mut Vec<Diagnostic>,
-) -> (i32, bool, PlacedKind) {
-    match &block.kind {
-        BlockKind::Heading { level, inlines, .. } => {
-            let text = flatten_inlines(inlines);
-            let h = match level {
-                1 => pt_to_sub(24),
-                2 => pt_to_sub(19),
-                _ => pt_to_sub(16),
-            };
-            (
-                h,
-                true,
-                PlacedKind::Heading {
-                    level: *level,
-                    text,
-                },
-            )
-        }
-        BlockKind::Paragraph { inlines } => {
-            let text = flatten_inlines(inlines);
-            let lines = ((text.chars().count() / 74) + 1).max(1);
-            let h = i32::try_from(lines)
-                .unwrap_or(1)
-                .saturating_mul(kit.body_leading_sub);
-            (h, false, PlacedKind::Paragraph { text })
-        }
-        BlockKind::CodeFence { lang, code, .. } => {
-            let lines = code.lines().count().max(1);
-            let h = i32::try_from(lines)
-                .unwrap_or(1)
-                .saturating_mul(pt_to_sub(13))
-                .saturating_add(pt_to_sub(14));
-            (
-                h,
-                false,
-                PlacedKind::Code {
-                    lang: lang.clone(),
-                    text: code.clone(),
-                },
-            )
-        }
-        BlockKind::MathBlock { body, .. } => (
-            pt_to_sub(28),
-            false,
-            PlacedKind::Math { text: body.clone() },
-        ),
-        BlockKind::Container { kind, children, .. } => {
-            let label = format!("{kind:?}");
-            let lines = children.len().max(1);
-            let h = i32::try_from(lines)
-                .unwrap_or(1)
-                .saturating_mul(pt_to_sub(22))
-                .saturating_add(pt_to_sub(16));
-            (
-                h,
-                false,
-                PlacedKind::Callout {
-                    label,
-                    text: format!("{} child block(s)", children.len()),
-                },
-            )
-        }
-        BlockKind::Leaf { id, attrs, .. } => {
-            let caption = attrs
-                .get("caption")
-                .map(|v| format!("{v:?}"))
-                .unwrap_or_default();
-            (
-                pt_to_sub(120),
-                false,
-                PlacedKind::Figure {
-                    id: id.clone(),
-                    caption,
-                },
-            )
-        }
-        BlockKind::PipeTable { headers, rows, .. } => {
-            let ncols = headers.len().max(1);
-            let pad = pt_to_sub(5);
-            let col_w = measure / i32::try_from(ncols).unwrap_or(1);
-            let widths = vec![col_w; ncols];
-            let min_w = vec![pt_to_sub(36); ncols];
-            if !table_columns_fit(&widths, &min_w, pad, measure) {
-                diags.push(Diagnostic {
-                    code: "L003".to_owned(),
-                    severity: Severity::Error,
-                    message: format!(
-                        "table with {ncols} columns cannot fit printable measure cleanly"
-                    ),
-                    span: Some(block.span),
-                    fixes: Vec::new(),
-                });
-            }
-            let total_rows = rows.len() + 1;
-            let h = i32::try_from(total_rows)
-                .unwrap_or(1)
-                .saturating_mul(20 * SUB_PER_PT);
-            (
-                h,
-                false,
-                PlacedKind::Table {
-                    rows: rows.len(),
-                    cols: ncols,
-                },
-            )
-        }
-        BlockKind::List { ordered, items } => {
-            let h = i32::try_from(items.len().max(1))
-                .unwrap_or(1)
-                .saturating_mul(kit.body_leading_sub);
-            (
-                h,
-                false,
-                PlacedKind::List {
-                    ordered: *ordered,
-                    items: items.len(),
-                },
-            )
-        }
+) {
+    if !rect_in_bounds(rect, bounds) {
+        diags.push(Diagnostic {
+            code: "L001".to_owned(),
+            severity: Severity::Error,
+            message: format!("block exceeds printable page bounds on page {page}"),
+            span: Some(span),
+            fixes: Vec::new(),
+        });
+    }
+    let Some(prev) = placed.last() else {
+        return;
+    };
+    if prev.page == page && !vertical_gap_ok(prev.rect.into(), rect, 0) {
+        diags.push(Diagnostic {
+            code: "L002".to_owned(),
+            severity: Severity::Error,
+            message: format!("vertical block overlap detected on page {page}"),
+            span: Some(span),
+            fixes: Vec::new(),
+        });
+    }
+    if !pagination_keep_next_ok(prev.keep_with_next, prev.page, page) {
+        diags.push(Diagnostic {
+            code: "L004".to_owned(),
+            severity: Severity::Error,
+            message: format!("heading stranded at bottom of page {}", prev.page),
+            span: Some(span),
+            fixes: Vec::new(),
+        });
     }
 }
 
-fn flatten_inlines(inlines: &[Inline]) -> String {
-    let mut out = String::new();
-    for inline in inlines {
-        match inline {
-            Inline::Text(t) | Inline::Code(t) | Inline::Math(t) => out.push_str(t),
-            Inline::Nbsp => out.push('\u{00A0}'),
-            Inline::Strong(v)
-            | Inline::Emph(v)
-            | Inline::Link { text: v, .. }
-            | Inline::RoleSpan { text: v, .. } => out.push_str(&flatten_inlines(v)),
-            Inline::CrossRef { id, .. } => out.push_str(id),
-            Inline::FootnoteRef { id, .. } => out.push_str(id),
+fn build_reading(placed: &[PlacedBlock], page_count: u32, bounds: Rect) -> Vec<ReadingPage> {
+    let page_height = bounds.y1.saturating_sub(bounds.y0);
+    let mut reading = Vec::new();
+    for p in 1..=page_count {
+        let mut max_y = bounds.y0;
+        let mut parts = Vec::new();
+        for b in placed.iter().filter(|b| b.page == p) {
+            max_y = max_y.max(b.rect.y1);
+            if let Some(label) = summarize_kind(&b.kind) {
+                parts.push(label);
+            }
         }
+        let used = max_y.saturating_sub(bounds.y0).max(0);
+        let fill_pct = if page_height > 0 {
+            u8::try_from(((i64::from(used) * 100) / i64::from(page_height)).clamp(0, 100))
+                .unwrap_or(100)
+        } else {
+            0
+        };
+        reading.push(ReadingPage {
+            page: p,
+            fill_percent: fill_pct,
+            summary: if parts.is_empty() {
+                "prose".to_owned()
+            } else {
+                parts.join(", ")
+            },
+        });
     }
-    out
+    reading
+}
+
+fn summarize_kind(kind: &PlacedKind) -> Option<String> {
+    match kind {
+        PlacedKind::TitleBanner { title, .. } => Some(format!("Title '{title}'")),
+        PlacedKind::Heading { number, text, .. } => Some(format!("§{number} '{text}'")),
+        PlacedKind::Table {
+            col_widths_sub,
+            rows,
+            ..
+        } => {
+            let cols_pt: Vec<String> = col_widths_sub
+                .iter()
+                .map(|w| format!("{}", w / SUB_PER_PT))
+                .collect();
+            Some(format!(
+                "Table ({}r, cols {}pt)",
+                rows.len(),
+                cols_pt.join("/")
+            ))
+        }
+        PlacedKind::Figure {
+            number, img_rect, ..
+        } => {
+            let w_pt = (img_rect.x1 - img_rect.x0) / SUB_PER_PT;
+            let h_pt = (img_rect.y1 - img_rect.y0) / SUB_PER_PT;
+            Some(format!("{number} ({w_pt}×{h_pt}pt)"))
+        }
+        PlacedKind::Callout { title, .. } => Some(format!("Callout '{title}'")),
+        _ => None,
+    }
 }

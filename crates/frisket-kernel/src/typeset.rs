@@ -112,3 +112,46 @@ pub fn figure_parity_ok(scene_w: i32, placed_w: i32) -> bool {
     }
     scene_w * SUB_PER_SCENE == placed_w
 }
+
+/// Whether a shaped line of width `line_w` clears the printable `measure` (zero overfull lines).
+#[must_use]
+pub fn line_fits_measure(line_w: i32, measure: i32) -> bool {
+    if line_w < 0 || measure <= 0 {
+        return false;
+    }
+    line_w <= measure
+}
+
+/// Maximum admitted raster pixel dimension (`65,536 px`) for overflow-free DPI arithmetic.
+pub const MAX_ASSET_PX: i64 = 65_536;
+/// Maximum admitted target DPI (`2,400 DPI`).
+pub const MAX_DPI: i64 = 2_400;
+/// Sub-units per inch in `i64` (`92,160`).
+pub const SUB_PER_INCH_I64: i64 = 92_160;
+/// Maximum admitted placed width in `i64` (`COORD_LIMIT = 2^29`).
+pub const MAX_PLACED_I64: i64 = 536_870_912;
+
+/// Exact integer DPI check: whether a raster asset of `px_w` pixels placed at `placed_w_sub`
+/// sub-units achieves at least `min_dpi` (`px_w * 92_160 >= min_dpi * placed_w_sub`).
+#[must_use]
+pub fn dpi_ok(px_w: i64, placed_w_sub: i64, min_dpi: i64) -> bool {
+    if px_w <= 0 {
+        return false;
+    }
+    if px_w > MAX_ASSET_PX {
+        return false;
+    }
+    if placed_w_sub <= 0 {
+        return false;
+    }
+    if placed_w_sub > MAX_PLACED_I64 {
+        return false;
+    }
+    if min_dpi <= 0 {
+        return false;
+    }
+    if min_dpi > MAX_DPI {
+        return false;
+    }
+    px_w * SUB_PER_INCH_I64 >= min_dpi * placed_w_sub
+}

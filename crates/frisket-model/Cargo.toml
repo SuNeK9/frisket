@@ -11,3 +11,4 @@ publish.workspace = true
 [dependencies]
 frisket-kernel = { workspace = true }
 serde = { workspace = true }
+tauten = { workspace = true }

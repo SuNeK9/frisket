@@ -19,6 +19,7 @@ pub struct LiveComment {
 }
 
 /// Live Google Doc snapshot used as the diff base for comment-safe updates.
+#[tauten::persisted]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct LiveSnapshot {
     pub schema: String,
@@ -50,6 +51,7 @@ pub enum PatchOp {
 }
 
 /// Verified patch bundle emitted by `frisket-export-gdocs`.
+#[tauten::persisted]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct PatchBundle {
     pub schema: String,

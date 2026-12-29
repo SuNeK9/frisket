@@ -2,7 +2,10 @@
 
 #![forbid(unsafe_code)]
 
+mod attrs;
+mod blocks;
 pub mod fmt;
+mod inline;
 pub mod parse;
 pub mod sema;
 

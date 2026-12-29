@@ -9,5 +9,10 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+flate2 = { workspace = true }
 frisket-kernel = { workspace = true }
 frisket-model = { workspace = true }
+pdf-writer = { workspace = true }
+png = { workspace = true }
+skrifa = { workspace = true }
+subsetter = { workspace = true }

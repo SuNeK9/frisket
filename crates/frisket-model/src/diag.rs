@@ -42,6 +42,7 @@ pub struct ReadingPage {
 }
 
 /// Versioned top-level report returned by `frisket check`.
+#[tauten::persisted]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Report {
     pub schema: String,

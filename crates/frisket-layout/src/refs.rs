@@ -1,0 +1,204 @@
+//! Auto-numbering reference table and inline-to-run lowering.
+
+use std::collections::BTreeMap;
+
+use frisket_model::ast::{
+    AttrValue, BlockKind, ContainerKind, Document, Inline, LeafKind, RefNamespace,
+};
+use frisket_model::layout::{PlacedRun, RunStyle};
+
+use crate::microtype::typeset_prose;
+
+pub(crate) struct RefLabels {
+    labels: BTreeMap<(RefNamespace, String), String>,
+}
+
+impl RefLabels {
+    pub(crate) fn build(doc: &Document) -> Self {
+        let mut labels = BTreeMap::new();
+        let (mut h1, mut h2, mut h3) = (0u32, 0u32, 0u32);
+        let (mut fig_n, mut tbl_n, mut eq_n, mut thm_n) = (0u32, 0u32, 0u32, 0u32);
+
+        for block in &doc.blocks {
+            match &block.kind {
+                BlockKind::Heading { level, id, .. } => {
+                    bump_heading(*level, &mut h1, &mut h2, &mut h3);
+                    if let Some(id_s) = id {
+                        labels.insert(
+                            (RefNamespace::Sec, id_s.clone()),
+                            format!("Section\u{00A0}{}", format_section_num(*level, h1, h2, h3)),
+                        );
+                    }
+                }
+                BlockKind::Leaf {
+                    kind: LeafKind::Figure | LeafKind::Asset,
+                    id,
+                    ..
+                } => {
+                    fig_n += 1;
+                    if let Some(id_s) = id {
+                        labels.insert(
+                            (RefNamespace::Fig, id_s.clone()),
+                            format!("Figure\u{00A0}{fig_n}"),
+                        );
+                    }
+                }
+                BlockKind::Leaf {
+                    kind: LeafKind::Table,
+                    id,
+                    ..
+                } => {
+                    tbl_n += 1;
+                    if let Some(id_s) = id {
+                        labels.insert(
+                            (RefNamespace::Tbl, id_s.clone()),
+                            format!("Table\u{00A0}{tbl_n}"),
+                        );
+                    }
+                }
+                BlockKind::MathBlock { id: Some(id_s), .. } => {
+                    eq_n += 1;
+                    labels.insert(
+                        (RefNamespace::Eq, id_s.clone()),
+                        format!("Eq.\u{00A0}({eq_n})"),
+                    );
+                }
+                BlockKind::Container {
+                    kind: ContainerKind::Theorem | ContainerKind::Lemma,
+                    id: Some(id_s),
+                    ..
+                } => {
+                    thm_n += 1;
+                    labels.insert(
+                        (RefNamespace::Thm, id_s.clone()),
+                        format!("Theorem\u{00A0}{thm_n}"),
+                    );
+                }
+                _ => {}
+            }
+        }
+        Self { labels }
+    }
+
+    pub(crate) fn resolve(&self, ns: RefNamespace, id: &str) -> String {
+        self.labels
+            .get(&(ns, id.to_owned()))
+            .cloned()
+            .unwrap_or_else(|| format!("@{ns:?}:{id}"))
+    }
+}
+
+pub(crate) fn bump_heading(level: u8, h1: &mut u32, h2: &mut u32, h3: &mut u32) {
+    match level {
+        1 => {
+            *h1 += 1;
+            *h2 = 0;
+            *h3 = 0;
+        }
+        2 => {
+            *h2 += 1;
+            *h3 = 0;
+        }
+        _ => *h3 += 1,
+    }
+}
+
+pub(crate) fn format_section_num(level: u8, h1: u32, h2: u32, h3: u32) -> String {
+    match level {
+        1 => format!("{h1}"),
+        2 => format!("{h1}.{h2}"),
+        _ => format!("{h1}.{h2}.{h3}"),
+    }
+}
+
+pub(crate) fn inlines_to_runs(inlines: &[Inline], refs: &RefLabels) -> Vec<PlacedRun> {
+    let mut out = Vec::new();
+    push_inlines(inlines, RunStyle::Regular, None, refs, &mut out);
+    out
+}
+
+fn push_inlines(
+    inlines: &[Inline],
+    style: RunStyle,
+    role: Option<String>,
+    refs: &RefLabels,
+    out: &mut Vec<PlacedRun>,
+) {
+    for inline in inlines {
+        match inline {
+            Inline::Text(t) => out.push(PlacedRun {
+                text: typeset_prose(t),
+                style,
+                role: role.clone(),
+                width_sub: 0,
+            }),
+            Inline::Nbsp => out.push(PlacedRun {
+                text: "\u{00A0}".to_owned(),
+                style,
+                role: role.clone(),
+                width_sub: 0,
+            }),
+            Inline::Strong(inner) => push_inlines(inner, RunStyle::Bold, role.clone(), refs, out),
+            Inline::Emph(inner) => push_inlines(inner, RunStyle::Italic, role.clone(), refs, out),
+            Inline::Code(c) => out.push(PlacedRun {
+                text: c.clone(),
+                style: RunStyle::Code,
+                role: None,
+                width_sub: 0,
+            }),
+            Inline::Math(m) => out.push(PlacedRun {
+                text: m.clone(),
+                style: RunStyle::Math,
+                role: None,
+                width_sub: 0,
+            }),
+            Inline::Link { text, .. } => {
+                push_inlines(text, RunStyle::Link, Some("blue".to_owned()), refs, out)
+            }
+            Inline::RoleSpan { text, attrs } => {
+                push_role_span(text, attrs, style, &role, refs, out)
+            }
+            Inline::CrossRef { ns, id, .. } => out.push(PlacedRun {
+                text: refs.resolve(*ns, id),
+                style: RunStyle::Link,
+                role: Some("blue".to_owned()),
+                width_sub: 0,
+            }),
+            Inline::FootnoteRef { id, .. } => out.push(PlacedRun {
+                text: format!("[{id}]"),
+                style: RunStyle::Link,
+                role: Some("muted".to_owned()),
+                width_sub: 0,
+            }),
+        }
+    }
+}
+
+fn push_role_span(
+    text: &[Inline],
+    attrs: &BTreeMap<String, AttrValue>,
+    style: RunStyle,
+    role: &Option<String>,
+    refs: &RefLabels,
+    out: &mut Vec<PlacedRun>,
+) {
+    if let Some(AttrValue::Ident(brole) | AttrValue::Str(brole)) = attrs.get("badge") {
+        let label = flatten_runs(&inlines_to_runs(text, refs));
+        out.push(PlacedRun {
+            text: label,
+            style: RunStyle::Badge,
+            role: Some(brole.clone()),
+            width_sub: 0,
+        });
+    } else {
+        push_inlines(text, style, role.clone(), refs, out);
+    }
+}
+
+pub(crate) fn flatten_runs(runs: &[PlacedRun]) -> String {
+    let mut out = String::new();
+    for r in runs {
+        out.push_str(&r.text);
+    }
+    out
+}
