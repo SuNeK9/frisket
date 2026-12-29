@@ -2,33 +2,33 @@
 
 use frisket_model::layout::{KitSpec, PlacedLine, PlacedRun, RunStyle};
 
-/// CSS `font-family` stack for body prose with Google-Docs-native fallback.
+/// CSS `font-family` stack for body prose.
+///
+/// NOTE: Empirical testing against Google Docs' live HTML importer shows that listing a built-in
+/// secondary font (e.g. `'Inter','Roboto',sans-serif`) causes Kix to pick `Roboto` over `Inter`.
+/// Always emit the single Google-Docs-native family plus generic CSS fallback.
 pub(crate) fn body_font(kit: &KitSpec) -> String {
-    match kit.fonts.body.as_str() {
-        "Source Serif 4" => "'Source Serif 4','Georgia',serif".to_owned(),
-        "Newsreader" => "'Newsreader','Georgia',serif".to_owned(),
-        "DM Sans" => "'DM Sans','Inter','Roboto',sans-serif".to_owned(),
-        "Inter" => "'Inter','Roboto',sans-serif".to_owned(),
-        other => format!("'{other}','Roboto',sans-serif"),
-    }
+    let generic = if kit.fonts.body.contains("Serif") || kit.fonts.body == "Newsreader" {
+        "serif"
+    } else {
+        "sans-serif"
+    };
+    format!("'{}',{generic}", kit.fonts.body)
 }
 
-/// CSS `font-family` stack for headings and UI tables with Google-Docs-native fallback.
+/// CSS `font-family` stack for headings and UI tables (single primary family for Google Docs).
 pub(crate) fn heading_font(kit: &KitSpec) -> String {
-    match kit.fonts.heading.as_str() {
-        "DM Sans" => "'DM Sans','Inter','Roboto',sans-serif".to_owned(),
-        "Inter" => "'Inter','Roboto',sans-serif".to_owned(),
-        "Source Serif 4" => "'Source Serif 4','Georgia',serif".to_owned(),
-        other => format!("'{other}','Roboto',sans-serif"),
-    }
+    let generic = if kit.fonts.heading.contains("Serif") || kit.fonts.heading == "Newsreader" {
+        "serif"
+    } else {
+        "sans-serif"
+    };
+    format!("'{}',{generic}", kit.fonts.heading)
 }
 
-/// CSS `font-family` stack for monospace code & math with Google-Docs-native fallback.
+/// CSS `font-family` stack for monospace code & math (single primary family for Google Docs).
 pub(crate) fn mono_font(kit: &KitSpec) -> String {
-    match kit.fonts.mono.as_str() {
-        "JetBrains Mono" => "'JetBrains Mono','Roboto Mono',monospace".to_owned(),
-        other => format!("'{other}','Roboto Mono',monospace"),
-    }
+    format!("'{}',monospace", kit.fonts.mono)
 }
 
 pub(crate) fn status_pill_colors<'a>(value: &str, kit: &'a KitSpec) -> (&'a str, &'a str) {

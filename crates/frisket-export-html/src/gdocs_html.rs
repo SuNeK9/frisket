@@ -137,12 +137,18 @@ fn render_meta_table_html(
     out: &mut String,
 ) {
     let rule = &kit.palette.rule_hex;
+    let total_chars: usize = meta
+        .iter()
+        .map(|(k, v)| k.len() + v.len() + 6)
+        .sum::<usize>()
+        .max(1);
     out.push_str(&format!(
         "<table style=\"width:100%;border-collapse:collapse;border-top:0.75pt solid {rule};border-bottom:0.75pt solid {rule};border-left:0pt solid #ffffff;border-right:0pt solid #ffffff;margin:0 0 16pt 0;\"><tr>"
     ));
     for (k, v) in meta {
+        let w_pct = (((k.len() + v.len() + 6) * 100) / total_chars).clamp(18, 60);
         out.push_str(&format!(
-            "<td style=\"padding:6pt 8pt;border-top:0.75pt solid {rule};border-bottom:0.75pt solid {rule};border-left:0pt solid #ffffff;border-right:0pt solid #ffffff;vertical-align:middle;\"><p dir=\"ltr\" style=\"margin:0;line-height:1.35;\"><span style=\"font-family:{hf};font-size:8pt;font-weight:700;color:{};background-color:transparent;\">{}</span>",
+            "<td style=\"width:{w_pct}%;padding:6pt 8pt;border-top:0.75pt solid {rule};border-bottom:0.75pt solid {rule};border-left:0pt solid #ffffff;border-right:0pt solid #ffffff;vertical-align:middle;\"><p dir=\"ltr\" style=\"margin:0;line-height:1.35;\"><span style=\"font-family:{hf};font-size:8pt;font-weight:700;color:{};background-color:transparent;\">{}</span>",
             kit.palette.muted_hex,
             escape_html(&format!("{}:", k.to_uppercase()))
         ));
@@ -166,18 +172,10 @@ fn render_meta_table_html(
 
 fn render_heading_html(level: u8, number: &str, text: &str, kit: &KitSpec, out: &mut String) {
     let hf = heading_font(kit);
-    let (tag, sz, mt, bottom_rule) = match level {
-        1 => (
-            "h1",
-            "16pt",
-            "22pt",
-            format!(
-                "border-bottom:0.5pt solid {};padding-bottom:4pt;",
-                kit.palette.rule_hex
-            ),
-        ),
-        2 => ("h2", "13pt", "16pt", String::new()),
-        _ => ("h3", "11pt", "12pt", String::new()),
+    let (tag, sz, mt) = match level {
+        1 => ("h1", "16pt", "20pt"),
+        2 => ("h2", "13pt", "16pt"),
+        _ => ("h3", "11pt", "12pt"),
     };
     let rendered = text
         .lines()
@@ -185,7 +183,7 @@ fn render_heading_html(level: u8, number: &str, text: &str, kit: &KitSpec, out: 
         .collect::<Vec<_>>()
         .join("<br>");
     out.push_str(&format!(
-        "<{tag} dir=\"ltr\" style=\"font-family:{hf};font-size:{sz};font-weight:700;line-height:1.3;margin-top:{mt};margin-bottom:6pt;{bottom_rule}color:{};\">",
+        "<{tag} dir=\"ltr\" style=\"font-family:{hf};font-size:{sz};font-weight:700;line-height:1.28;margin-top:{mt};margin-bottom:6pt;color:{};\">",
         kit.palette.ink_hex
     ));
     if !number.is_empty() {

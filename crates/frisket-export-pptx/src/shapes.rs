@@ -183,7 +183,7 @@ pub(crate) fn table_frame(
     }
     format!(
         "      <p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"{id}\" name=\"{}\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>\
-<p:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>\
+<p:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></p:xfrm>\
 <a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">\
 <a:tbl><a:tblPr firstRow=\"1\"/><a:tblGrid>{grid}</a:tblGrid>{trs}</a:tbl>\
 </a:graphicData></a:graphic></p:graphicFrame>\n",
@@ -207,4 +207,59 @@ pub(crate) fn pic_shape(
 <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>\n",
         xml_esc(name)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use frisket_model::layout::{KitFonts, KitPageMetrics, KitPalette, KitTypeScale};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn table_frame_closes_p_xfrm_cleanly_for_google_slides() {
+        let kit = KitSpec {
+            name: "frisket".to_owned(),
+            fonts: KitFonts {
+                body: "Inter".to_owned(),
+                heading: "Inter".to_owned(),
+                mono: "JetBrains Mono".to_owned(),
+                math: "Noto Sans Math".to_owned(),
+            },
+            scale: KitTypeScale {
+                body_size_sub: 14 * 1280,
+                body_leading_sub: 20 * 1280,
+                mono_size_sub: 12 * 1280,
+                caption_size_sub: 10 * 1280,
+                h1_size_sub: 24 * 1280,
+                h2_size_sub: 18 * 1280,
+                h3_size_sub: 14 * 1280,
+                h1_before_sub: 0,
+                h1_after_sub: 0,
+                h2_before_sub: 0,
+                h2_after_sub: 0,
+                h3_before_sub: 0,
+                h3_after_sub: 0,
+                para_gap_sub: 0,
+            },
+            page: KitPageMetrics {
+                width_sub: 720 * 1280,
+                height_sub: 405 * 1280,
+                margin_x_sub: 36 * 1280,
+                margin_y_sub: 28 * 1280,
+            },
+            palette: KitPalette {
+                paper_hex: "#FFFFFF".to_owned(),
+                accent_hex: "#0B6EF3".to_owned(),
+                ink_hex: "#1F2430".to_owned(),
+                muted_hex: "#5A657D".to_owned(),
+                surface_hex: "#F6F8FB".to_owned(),
+                rule_hex: "#E2E7F0".to_owned(),
+            },
+            roles: BTreeMap::new(),
+        };
+        let xml = table_frame(4, "metrics-table", 0, 0, 1000, 1000, &[1000], &[], &kit);
+        assert!(xml.contains("<p:xfrm>"));
+        assert!(xml.contains("</p:xfrm>"));
+        assert!(!xml.contains("</a:xfrm>"));
+    }
 }

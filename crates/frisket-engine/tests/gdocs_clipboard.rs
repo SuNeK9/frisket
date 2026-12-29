@@ -44,15 +44,17 @@ let q = Queue::new();
     assert!(report.ok, "report failed: {:?}", report.diagnostics);
     let html = html.expect("html string");
 
-    // 1. Google Docs clipboard wrapper, Kix weight normalizer, non-adjacent table joiner, and native fallback stacks.
+    // 1. Google Docs clipboard wrapper, Kix weight normalizer, non-adjacent table joiner, and single primary fonts.
     assert!(html.contains("docs-internal-guid-frisket"));
     assert!(html.contains("font-weight:700"));
     assert!(html.contains("joinHunks"));
-    assert!(html.contains("font-family:'Source Serif 4','Georgia',serif;font-size:11pt;"));
+    assert!(html.contains("font-family:'Source Serif 4',serif;font-size:11pt;"));
+    assert!(html.contains("font-family:'Inter',sans-serif;font-size:16pt;font-weight:700;"));
+    assert!(html.contains("font-family:'JetBrains Mono',monospace;font-size:9pt;"));
     assert!(
-        html.contains("font-family:'Inter','Roboto',sans-serif;font-size:16pt;font-weight:700;")
+        !html.contains("'Inter','Roboto'"),
+        "secondary built-in fonts cause Google Docs to silently downgrade Inter to Roboto"
     );
-    assert!(html.contains("font-family:'JetBrains Mono','Roboto Mono',monospace;font-size:9pt;"));
 
     // 2. Document Outline 1:1 mapping + eyebrow kicker + unnumbered RFC heading.
     assert!(html.contains("REQUEST FOR COMMENTS"));
@@ -67,7 +69,7 @@ let q = Queue::new();
     assert!(
         html.contains("border-top:0pt solid #EAF2FF;border-right:0pt solid #EAF2FF;border-bottom:0pt solid #EAF2FF;border-left:3.5pt solid")
     );
-    assert!(html.contains("font-family:'Inter','Roboto',sans-serif;font-size:9.5pt;font-weight:400;font-style:normal;color:#1F2430;background-color:transparent;\">Ingest</span>"));
+    assert!(html.contains("font-family:'Inter',sans-serif;font-size:9.5pt;font-weight:400;font-style:normal;color:#1F2430;background-color:transparent;\">Ingest</span>"));
     assert!(html.contains("&#160;Accepted&#160;"));
     assert!(html.contains("user-select:none;"));
 }
