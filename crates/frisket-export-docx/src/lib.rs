@@ -16,6 +16,7 @@ mod zip;
 use std::collections::BTreeMap;
 
 use frisket_model::layout::{AssetMap, PlacedDoc, PlacedKind};
+use frisket_model::sha256::sha256_hex;
 
 use crate::blocks::{ends_with_table, push_table_separator, render_block_docx, starts_with_table};
 use crate::pkg_xml::{
@@ -26,7 +27,7 @@ use crate::zip::ZipBuilder;
 /// Render a kernel-validated [`PlacedDoc`] into deterministic `.docx` archive bytes.
 #[must_use]
 pub fn render_docx(doc: &PlacedDoc, assets: &AssetMap) -> Vec<u8> {
-    let mut image_rids: BTreeMap<String, String> = BTreeMap::new();
+    let mut image_rids: BTreeMap<String, (String, String)> = BTreeMap::new();
     let mut image_rels: Vec<(String, String)> = Vec::new();
     let mut media_bytes: Vec<(String, Vec<u8>)> = Vec::new();
 
@@ -37,7 +38,8 @@ pub fn render_docx(doc: &PlacedDoc, assets: &AssetMap) -> Vec<u8> {
             let idx = image_rels.len() + 1;
             let rid = format!("rId{}", idx + 2);
             let file = format!("image{idx}.png");
-            image_rids.insert(src.to_owned(), rid.clone());
+            let digest = sha256_hex(raw);
+            image_rids.insert(src.to_owned(), (rid.clone(), digest));
             image_rels.push((rid, file.clone()));
             media_bytes.push((file, raw.clone()));
         }
@@ -74,7 +76,7 @@ pub fn render_docx(doc: &PlacedDoc, assets: &AssetMap) -> Vec<u8> {
     zip.finish()
 }
 
-fn build_document_xml(doc: &PlacedDoc, image_rids: &BTreeMap<String, String>) -> String {
+fn build_document_xml(doc: &PlacedDoc, image_rids: &BTreeMap<String, (String, String)>) -> String {
     let mut out = String::new();
     out.push_str(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n\

@@ -12,6 +12,7 @@
 
 #![no_std]
 #![forbid(unsafe_code)]
+#![allow(clippy::manual_range_contains)]
 
 pub mod patch;
 pub mod sema;
@@ -284,7 +285,9 @@ mod tests {
     #[test]
     fn patch_rules() {
         use crate::patch::{
-            comment_anchor_survives, patch_length_delta_ok, slide_object_patch_safe,
+            MAX_CHUNK_BYTES, chunk_window_ok, comment_anchor_survives, descending_hunks_disjoint,
+            image_body_slot_safe, image_table_cell_slot_safe, patch_length_delta_ok,
+            protected_boundary_safe, slide_object_patch_safe, styled_span_in_insert_ok,
             utf16_delete_safe,
         };
         assert!(utf16_delete_safe(0, 5, 10));
@@ -295,5 +298,30 @@ mod tests {
         assert!(!patch_length_delta_ok(100, 10, 25, 114));
         assert!(slide_object_patch_safe(true, true, true, true, false));
         assert!(!slide_object_patch_safe(true, true, true, true, true));
+        assert!(descending_hunks_disjoint(20, 30, 5, 15, 40));
+        assert!(!descending_hunks_disjoint(10, 20, 15, 25, 40));
+        assert!(protected_boundary_safe(2, 6, 6, 10));
+        assert!(!protected_boundary_safe(2, 7, 6, 10));
+        assert!(styled_span_in_insert_ok(10, 20, 12, 30));
+        assert!(!styled_span_in_insert_ok(10, 20, 12, 31));
+        assert!(image_body_slot_safe(2, 5, true, 468, 220));
+        assert!(!image_body_slot_safe(5, 5, true, 468, 220));
+        assert!(!image_body_slot_safe(2, 5, false, 468, 220));
+        assert!(image_table_cell_slot_safe(
+            3, 6, true, 0, 1, 1, 2, 0, 1, true, 220, 140
+        ));
+        assert!(!image_table_cell_slot_safe(
+            3, 6, false, 0, 1, 1, 2, 0, 1, true, 220, 140
+        ));
+        assert!(!image_table_cell_slot_safe(
+            3, 6, true, 1, 1, 0, 2, 0, 1, true, 220, 140
+        ));
+        assert!(chunk_window_ok(0, 786_432, 2_000_000, MAX_CHUNK_BYTES));
+        assert!(!chunk_window_ok(
+            1_500_000,
+            786_432,
+            2_000_000,
+            MAX_CHUNK_BYTES
+        ));
     }
 }

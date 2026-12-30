@@ -34,7 +34,9 @@ pub use deck_pipe::{
 };
 pub use fix::{HARD_MAX_ROUNDS, fix_source};
 pub use reconcile::{
-    reconcile_doc_snapshot, reconcile_slide_snapshot, reconcile_snapshot_json, render_source_typst,
+    reconcile_doc_empty, reconcile_doc_snapshot, reconcile_doc_snapshot_for_tab,
+    reconcile_slide_snapshot, reconcile_snapshot_json, reconcile_snapshot_json_for_tab,
+    render_source_typst,
 };
 
 /// Compiled-in one-page authoring manual (`frisket guide`), self-tested in unit tests.

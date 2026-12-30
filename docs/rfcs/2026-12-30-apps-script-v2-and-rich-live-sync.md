@@ -2,7 +2,7 @@
 rfc: "2026-12-30-apps-script-v2-and-rich-live-sync"
 title: "Apps Script v2: Baseline Export, Multi-Tab Rich Docs & Slides Sync, Strict Preflight, and Chunked Asset Transfer"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - tknawara
 created: 2026-12-30

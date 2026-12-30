@@ -9,7 +9,35 @@
           "type": "check",
           "verdict": "ok"
         },
+        "ImageTargetNeverHitsTableOrClamps": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantClampedImageIndex": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
         "MutantDeletesProtectedNewline": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MutantImageOnTableChild": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MutantOmittedTabId": {
           "expected": "SAT",
           "kind": "mutant",
           "outcome": "SAT",
@@ -28,6 +56,13 @@
           "kind": "probe",
           "outcome": "SAT",
           "type": "run",
+          "verdict": "ok"
+        },
+        "TabScopedPatchNeverMutatesSiblingTab": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
           "verdict": "ok"
         }
       },
@@ -121,9 +156,9 @@
   "format": "tympan-bounded/1",
   "image": "tympan-bounded:v1",
   "inputs": {
-    "bounded.toml": "c420c640776f3aaf7032cd6222bb946eb2cbb4f7986e20c889a4ff345575eb5d",
+    "bounded.toml": "16ae8cfdb5941c15503371be3420516a65b4bc78d13fcc52e99b6bca3e9f9c2c",
     "scripts/bounded": "ddb8537878e25c6254fcf2f4fae7eb8f9f9798d6ade72ce1e18afc1dab308931",
-    "spec/AnchorAlignment.als": "58a09d19f73a6c9d16d7687c0651ef5f1b1c14ce82e39f7e2fd72e555b1a3738",
+    "spec/AnchorAlignment.als": "1efb3c0fb9a066807b0c905ec53a8066694f455f8fd64025d939f3f138635e5f",
     "spec/DocFixLoop.cfg": "365b054171b12d273daed884563f522857169e256a8cdadf0df7b596a5341bdf",
     "spec/DocFixLoop.mutant-AcceptWorse.cfg": "daaa726c71524f90bec3bc162fc07e5ab006b25ca61062c637ec64b3b53d19d4",
     "spec/DocFixLoop.mutant-UnboundedRounds.cfg": "447e91a179644c8315bd13b239f6833c3a9055a1c347a53db94edbf6384267b0",
@@ -131,17 +166,19 @@
     "spec/DocFixLoop.tla": "24373f95aa42f72348af69f15133aeaa114b9976f343fe374b6dc62c97e97331",
     "spec/DocLowering.als": "c0e0bd2fafc31d2bd35170804cdf4034705686b7e0644bbefb1f051db6edb355",
     "spec/Dockerfile.bounded": "35ff157f424aaa3e6a4847d9bf77e6b3bebcbb11ce09eb5f3ae20360f6a7934d",
-    "spec/LiveDocSync.cfg": "9ba16caaeebc4acbd8f43c57ff4d4b7b08079e81acc5fa2665505257b496b91a",
-    "spec/LiveDocSync.mutant-IgnoreCommentGuard.cfg": "e1724add252b6517a7ff1a6b8969e8da7f8419c2fb00b2543e467edf3b9d34dd",
-    "spec/LiveDocSync.mutant-NonIdempotentImage.cfg": "3a90bba192e0d25b695be8f31111aabf851874b43474f6f1c85ee669bb385234",
-    "spec/LiveDocSync.mutant-SkipBaseRevCheck.cfg": "dfd806ca34e6d759ee9aa3f1bfdd0dc27238a8545e0bb5ee2d9ae696d0151e03",
-    "spec/LiveDocSync.probe-CleanApply.cfg": "97be849d6bd0515c28f5610b2153888623b2e451626ccfdd3c82a0c900b6482d",
-    "spec/LiveDocSync.tla": "75543744fe1056556280735a6fdc94e53a460b1646cd669d223a6ba43b4e24e5",
-    "spec/LiveSlideSync.cfg": "d23c2c58619e4f03af28f9d533b7e52b8729b92e73db6ce437b547d6f85a4110",
-    "spec/LiveSlideSync.mutant-DeleteInsertWipesComments.cfg": "7093a6b04a5cb72fc49efab5b8f0431b0aadea441f96f9c2a6ee8692a24db244",
-    "spec/LiveSlideSync.mutant-SkipRevisionGuard.cfg": "8e493ac0007f77a98383396f0e422be90b8c4e318d521472c734baff5c9d8fe5",
-    "spec/LiveSlideSync.probe-CleanReplace.cfg": "170180bbf28347e702b5f2acb7ca3bbe1ef1761768046f168ce935eff3c6e48a",
-    "spec/LiveSlideSync.tla": "ae63257ede54d3998395ea15bcf7c91e3229abd5c710605c59bd02411c2c93b7",
+    "spec/LiveDocSync.cfg": "43eaf840f6ed11d501fc32d0a5eb9d39503183bc2e36eb99e49754f7bf26a49d",
+    "spec/LiveDocSync.mutant-IgnoreCommentGuard.cfg": "6759a59d838f822bfdcecfcd8cce1fae5ba5c6dbf74b407f5b9c4d28c5fd092e",
+    "spec/LiveDocSync.mutant-NonIdempotentImage.cfg": "6f317516c93775c998ca4805b210e0d7731f0556fbf732d08c649ae3808e7f6e",
+    "spec/LiveDocSync.mutant-SkipBaseRevCheck.cfg": "d5d879668d33b557b163ef211f9d3c12192f4a3f35c0511ebee8ae915eb44547",
+    "spec/LiveDocSync.mutant-SkipPreflight.cfg": "29d5e837956a59ea7904ed6b8bebbc9fb98844858ebfb330c47e92f0c2fd567b",
+    "spec/LiveDocSync.probe-CleanApply.cfg": "922bbdd7c2434634d1c9b7a503f49302eafd14f881ff9dfbd636b62078bfd53f",
+    "spec/LiveDocSync.tla": "0887fbbec5450a567a58b5b34388a6c65bfedc46d594de0fbeec1955ebb8f2cb",
+    "spec/LiveSlideSync.cfg": "542d26ad6e23a964843aacc1c99202066ebf964e874cfcb5f8c67e4dfe3dd50b",
+    "spec/LiveSlideSync.mutant-DeleteInsertWipesComments.cfg": "f0ed36b67f13cf4d33d008cf9e66204fd0c1493444a7d449144322abf44e879d",
+    "spec/LiveSlideSync.mutant-SilentSkipAllowsPartialApply.cfg": "db99b2785e67b7da41fc413503d31b8dc83b65f33f6d511bc3bd51450f727938",
+    "spec/LiveSlideSync.mutant-SkipRevisionGuard.cfg": "3b4e33bfb60cb5913e61900749046140afdba0c1bc920cd1ee87d73ac59b0d6f",
+    "spec/LiveSlideSync.probe-CleanReplace.cfg": "80f653dd8d28000321573f0222addbe8ac34bff5f70c76aac84b2c8e593d1640",
+    "spec/LiveSlideSync.tla": "44d01720e3b9034305c7d4612fd561823e7d237110eae05e0ff9b8dc95f86c55",
     "spec/SlideGridAlgebra.als": "fb7a6c88716696c18d5db6b1b8789cfd606b9e0b337a27063daa85a11c518b18"
   },
   "status": "verified",
@@ -193,50 +230,60 @@
       "file": "spec/LiveDocSync.tla",
       "runs": {
         "spec/LiveDocSync.cfg": {
-          "distinct_states": 36,
+          "distinct_states": 135,
           "exit_code": 0,
           "kind": "pass",
           "outcome": "OK",
-          "states_generated": 51,
+          "states_generated": 189,
           "verdict": "ok"
         },
         "spec/LiveDocSync.mutant-IgnoreCommentGuard.cfg": {
-          "distinct_states": 12,
+          "distinct_states": 42,
           "exit_code": 12,
           "expected_violated": "NoUnexcusedCommentLoss",
           "kind": "mutant",
           "outcome": "VIOLATED",
-          "states_generated": 12,
+          "states_generated": 42,
           "verdict": "ok",
           "violated": "NoUnexcusedCommentLoss"
         },
         "spec/LiveDocSync.mutant-NonIdempotentImage.cfg": {
-          "distinct_states": 28,
+          "distinct_states": 101,
           "exit_code": 12,
           "expected_violated": "CrashRetryIdempotent",
           "kind": "mutant",
           "outcome": "VIOLATED",
-          "states_generated": 31,
+          "states_generated": 109,
           "verdict": "ok",
           "violated": "CrashRetryIdempotent"
         },
         "spec/LiveDocSync.mutant-SkipBaseRevCheck.cfg": {
-          "distinct_states": 16,
+          "distinct_states": 58,
           "exit_code": 12,
           "expected_violated": "NoSilentHumanEditClobber",
           "kind": "mutant",
           "outcome": "VIOLATED",
-          "states_generated": 16,
+          "states_generated": 58,
           "verdict": "ok",
           "violated": "NoSilentHumanEditClobber"
         },
+        "spec/LiveDocSync.mutant-SkipPreflight.cfg": {
+          "distinct_states": 34,
+          "exit_code": 12,
+          "expected_violated": "StrictPreflightZeroPartialMutation",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 34,
+          "verdict": "ok",
+          "violated": "StrictPreflightZeroPartialMutation"
+        },
         "spec/LiveDocSync.probe-CleanApply.cfg": {
-          "distinct_states": 17,
+          "distinct_states": 106,
           "exit_code": 12,
           "expected_violated": "NotCleanApplyReached",
           "kind": "probe",
           "outcome": "VIOLATED",
-          "states_generated": 17,
+          "states_generated": 116,
           "verdict": "ok",
           "violated": "NotCleanApplyReached"
         }
@@ -246,40 +293,50 @@
       "file": "spec/LiveSlideSync.tla",
       "runs": {
         "spec/LiveSlideSync.cfg": {
-          "distinct_states": 15,
+          "distinct_states": 30,
           "exit_code": 0,
           "kind": "pass",
           "outcome": "OK",
-          "states_generated": 21,
+          "states_generated": 42,
           "verdict": "ok"
         },
         "spec/LiveSlideSync.mutant-DeleteInsertWipesComments.cfg": {
-          "distinct_states": 5,
+          "distinct_states": 8,
           "exit_code": 12,
           "expected_violated": "ObjectIdAndCommentsPreserved",
           "kind": "mutant",
           "outcome": "VIOLATED",
-          "states_generated": 5,
+          "states_generated": 8,
           "verdict": "ok",
           "violated": "ObjectIdAndCommentsPreserved"
         },
+        "spec/LiveSlideSync.mutant-SilentSkipAllowsPartialApply.cfg": {
+          "distinct_states": 12,
+          "exit_code": 12,
+          "expected_violated": "AllOrNothingStrictApply",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 12,
+          "verdict": "ok",
+          "violated": "AllOrNothingStrictApply"
+        },
         "spec/LiveSlideSync.mutant-SkipRevisionGuard.cfg": {
-          "distinct_states": 9,
+          "distinct_states": 16,
           "exit_code": 12,
           "expected_violated": "NoStaleRevisionOverwrite",
           "kind": "mutant",
           "outcome": "VIOLATED",
-          "states_generated": 9,
+          "states_generated": 16,
           "verdict": "ok",
           "violated": "NoStaleRevisionOverwrite"
         },
         "spec/LiveSlideSync.probe-CleanReplace.cfg": {
-          "distinct_states": 5,
+          "distinct_states": 8,
           "exit_code": 12,
           "expected_violated": "NotCleanReplaceReached",
           "kind": "probe",
           "outcome": "VIOLATED",
-          "states_generated": 5,
+          "states_generated": 8,
           "verdict": "ok",
           "violated": "NotCleanReplaceReached"
         }

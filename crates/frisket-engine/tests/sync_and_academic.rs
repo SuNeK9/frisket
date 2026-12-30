@@ -1,13 +1,16 @@
 //! Integration tests for M4 live Docs/Slides reconciliation (#17, #18, #29) and M5 academic/Typst (#19).
 
 use frisket_engine::{
-    reconcile_doc_snapshot, reconcile_slide_snapshot, render_source_html_with_assets,
-    render_source_pdf_with_assets, render_source_typst,
+    reconcile_doc_empty, reconcile_doc_snapshot, reconcile_doc_snapshot_for_tab,
+    reconcile_slide_snapshot, render_source_html_with_assets, render_source_pdf_with_assets,
+    render_source_typst,
 };
 use frisket_model::layout::AssetMap;
 use frisket_model::patch::{
-    LiveComment, LiveSlideElement, LiveSlideSnapshot, LiveSnapshot, SLIDE_SNAPSHOT_SCHEMA,
-    SNAPSHOT_SCHEMA, SlidePatchOp,
+    DocTextOp, ImageTargetSlot, LiveComment, LiveDocBlock, LiveInlineImage, LiveSlideElement,
+    LiveSlideSnapshot, LiveSnapshot, LiveTabMeta, PATCH_SCHEMA_V2, SLIDE_PATCH_SCHEMA_V2,
+    SLIDE_SNAPSHOT_SCHEMA, SLIDE_SNAPSHOT_SCHEMA_V2, SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_V2,
+    SlidePatchOp, SlidePatchOpV2,
 };
 
 #[test]
@@ -35,6 +38,11 @@ Keep reviewer clause intact while adding updated p99 target.
             content: "Please keep this SLA".to_owned(),
             resolved: false,
         }],
+        available_tabs: Vec::new(),
+        body_end_index: 0,
+        has_suggestions: false,
+        comments_source: None,
+        blocks: Vec::new(),
     };
     let (bundle, json, rep) = reconcile_doc_snapshot(&safe_snap, doc, &AssetMap::default());
     assert!(rep.ok, "safe edit should succeed: {:#?}", rep.diagnostics);
@@ -91,6 +99,11 @@ Updated talking points.
             kind: "image".to_owned(),
             text: None,
             has_unresolved_comment: true,
+            frisket_key: None,
+            blob_sha256: None,
+            rows: None,
+            cols: None,
+            table_cells: Vec::new(),
         }],
     };
     let (bundle, json, rep) = reconcile_slide_snapshot(&live, deck, &assets);
@@ -117,6 +130,11 @@ Updated talking points.
         kind: "shape".to_owned(),
         text: Some("Old".to_owned()),
         has_unresolved_comment: true,
+        frisket_key: None,
+        blob_sha256: None,
+        rows: None,
+        cols: None,
+        table_cells: Vec::new(),
     });
     let (_, bad_json, bad_rep) = reconcile_slide_snapshot(&live_extra, deck, &assets);
     assert!(!bad_rep.ok);
@@ -165,4 +183,221 @@ Two-column PDF linearizes cleanly to single-column Google Docs HTML.
     assert!(typ.contains("<eq-badness>"));
     assert!(typ.contains("@cite-knuth1981"));
     assert!(typ.contains("= References"));
+}
+
+#[test]
+fn v2_build_from_empty_multi_tab_and_sha256_dedup_roundtrip() {
+    let doc = "\
++++
+title = \"Q4 Architecture\"
+subtitle = \"Zero-Arial Docs API v2\"
+kit = \"executive\"
+page = \"pageless\"
++++
+
+# Overview
+
+Service `payments-api`{role=blue} calls `ledger-db`{role=jade} with **zero** drift.
+
+::: callout { role = blue, title = \"Key Decision\" }
+Use sub-batch 1A -> get -> 1B for new tables.
+:::
+
+::: figure arch { src = \"fig/arch.toml\", caption = \"Pipeline\" }
+";
+    let mut assets = AssetMap::default();
+    assets.tympan_sources.insert(
+        "fig/arch.toml".to_owned(),
+        b"[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n".to_vec(),
+    );
+
+    // 1. Build-from-empty emits rich Docs API v2 bundle with UpdateDocStyle, InsertNewTable,
+    //    explicit kit fonts, and content-addressed Phase 2 BodyParagraph image slot!
+    let (bundle_opt, json_opt, rep) = reconcile_doc_empty(doc, &assets, Some("t.tab2".to_owned()));
+    assert!(rep.ok, "empty doc build failed: {:#?}", rep.diagnostics);
+    let bundle = bundle_opt.expect("PatchBundle");
+    assert_eq!(bundle.schema, PATCH_SCHEMA_V2);
+    assert_eq!(bundle.tab_id.as_deref(), Some("t.tab2"));
+    assert!(bundle.strict);
+    assert!(
+        bundle
+            .text_ops
+            .iter()
+            .any(|op| matches!(op, DocTextOp::UpdateDocStyle { pageless: true, .. }))
+    );
+    assert!(
+        bundle
+            .text_ops
+            .iter()
+            .any(|op| matches!(op, DocTextOp::InsertNewTable { .. }))
+    );
+    assert_eq!(bundle.image_ops.len(), 1);
+    assert_eq!(bundle.blobs.len(), 1);
+    assert!(matches!(
+        bundle.image_ops[0].slot,
+        ImageTargetSlot::BodyParagraph { .. }
+    ));
+    let fig_sha = bundle.image_ops[0].blob_sha256.clone();
+    assert!(json_opt.expect("JSON").contains("frisket.patch/v2"));
+
+    // 2. Live v2 snapshot with matching SHA-256 elides the 3x PNG blob (0 B!) and checks C006/C003.
+    let live_v2 = LiveSnapshot {
+        schema: SNAPSHOT_SCHEMA_V2.to_owned(),
+        document_id: "doc-99".to_owned(),
+        revision_id: "rev-10".to_owned(),
+        tab_id: Some("t.tab2".to_owned()),
+        plain_text: "Q4 Architecture\nZero-Arial Docs API v2\n1 Overview\nService payments-api calls ledger-db with zero drift.\n".to_owned(),
+        comments: Vec::new(),
+        available_tabs: vec![
+            LiveTabMeta { tab_id: "t.0".to_owned(), title: "Summary".to_owned(), index: 0, parent_tab_id: None },
+            LiveTabMeta { tab_id: "t.tab2".to_owned(), title: "Design".to_owned(), index: 1, parent_tab_id: None },
+        ],
+        body_end_index: 120,
+        has_suggestions: false,
+        comments_source: Some("currentonly".to_owned()),
+        blocks: vec![
+            LiveDocBlock::Paragraph {
+                child_index: 0,
+                start_index: 1,
+                end_index: 17,
+                named_style: "TITLE".to_owned(),
+                bullet: false,
+                text: "Q4 Architecture\n".to_owned(),
+                inline_images: Vec::new(),
+            },
+            LiveDocBlock::Paragraph {
+                child_index: 1,
+                start_index: 17,
+                end_index: 40,
+                named_style: "SUBTITLE".to_owned(),
+                bullet: false,
+                text: "Zero-Arial Docs API v2\n".to_owned(),
+                inline_images: Vec::new(),
+            },
+            LiveDocBlock::Paragraph {
+                child_index: 2,
+                start_index: 40,
+                end_index: 51,
+                named_style: "HEADING_1".to_owned(),
+                bullet: false,
+                text: "1 Overview\n".to_owned(),
+                inline_images: Vec::new(),
+            },
+            LiveDocBlock::Paragraph {
+                child_index: 3,
+                start_index: 51,
+                end_index: 110,
+                named_style: "NORMAL_TEXT".to_owned(),
+                bullet: false,
+                text: "Service payments-api calls ledger-db with old drift.\n".to_owned(),
+                inline_images: Vec::new(),
+            },
+            LiveDocBlock::Paragraph {
+                child_index: 4,
+                start_index: 110,
+                end_index: 112,
+                named_style: "NORMAL_TEXT".to_owned(),
+                bullet: false,
+                text: "\n".to_owned(),
+                inline_images: vec![LiveInlineImage {
+                    inline_object_id: "kix.img1".to_owned(),
+                    utf16_index: 110,
+                    alt_title: Some(format!("frisket:fig:fig/arch.toml:sha256:{fig_sha}")),
+                    frisket_key: Some("fig/arch.toml".to_owned()),
+                    blob_sha256: Some(fig_sha),
+                }],
+            },
+        ],
+    };
+    let (inc_bundle, _, inc_rep) =
+        reconcile_doc_snapshot_for_tab(&live_v2, doc, &assets, Some("Design"));
+    assert!(inc_rep.ok, "{:#?}", inc_rep.diagnostics);
+    let inc = inc_bundle.expect("incremental v2 bundle");
+    assert_eq!(inc.tab_id.as_deref(), Some("t.tab2"));
+    assert!(inc.blobs.is_empty(), "unchanged 3x PNG must send 0 bytes");
+    assert!(inc.image_ops.is_empty(), "unchanged figure must be elided");
+    assert!(
+        inc.text_ops
+            .iter()
+            .any(|op| matches!(op, DocTextOp::InsertText { text, .. } if text == "zero"))
+    );
+
+    // Unknown --tab fails with C006.
+    let (_, _, bad_tab_rep) =
+        reconcile_doc_snapshot_for_tab(&live_v2, doc, &assets, Some("Nonexistent"));
+    assert!(!bad_tab_rep.ok);
+    assert!(bad_tab_rep.diagnostics.iter().any(|d| d.code == "C006"));
+
+    // Active Suggesting-mode edits fail with C003.
+    let mut sug_live = live_v2;
+    sug_live.has_suggestions = true;
+    let (_, _, sug_rep) = reconcile_doc_snapshot(&sug_live, doc, &assets);
+    assert!(!sug_rep.ok);
+    assert!(sug_rep.diagnostics.iter().any(|d| d.code == "C003"));
+}
+
+#[test]
+fn v2_slides_resolves_frisket_key_to_google_object_id_and_elides_unchanged_blob() {
+    let deck = "\
++++
+title = \"Arch Deck\"
+kit = \"frisket\"
+kind = \"deck\"
++++
+
+::: slide arch { template = figure, title = \"System Pipeline\" }
+::: figure pipeline { src = \"fig/pipe.toml\", caption = \"Pipeline\" }
+::: notes
+Updated v2 notes.
+:::
+:::
+";
+    let mut assets = AssetMap::default();
+    assets.tympan_sources.insert(
+        "fig/pipe.toml".to_owned(),
+        b"[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n".to_vec(),
+    );
+    let live_v2 = LiveSlideSnapshot {
+        schema: SLIDE_SNAPSHOT_SCHEMA_V2.to_owned(),
+        presentation_id: "pres-99".to_owned(),
+        revision_id: "srev-12".to_owned(),
+        slide_ids: vec!["g12345_slide0".to_owned()],
+        elements: vec![LiveSlideElement {
+            object_id: "g99999_img".to_owned(),
+            slide_id: "g12345_slide0".to_owned(),
+            kind: "image".to_owned(),
+            text: None,
+            has_unresolved_comment: true,
+            frisket_key: Some("arch-fig".to_owned()),
+            blob_sha256: None,
+            rows: None,
+            cols: None,
+            table_cells: Vec::new(),
+        }],
+    };
+    let (b_opt, _, rep) = reconcile_slide_snapshot(&live_v2, deck, &assets);
+    assert!(rep.ok, "{:#?}", rep.diagnostics);
+    let b = b_opt.expect("v2 slide bundle");
+    assert_eq!(b.schema, SLIDE_PATCH_SCHEMA_V2);
+    assert_eq!(b.image_ops.len(), 1);
+    assert_eq!(b.image_ops[0].object_id, "g99999_img");
+    assert!(!b.image_ops[0].unchanged);
+    assert_eq!(b.blobs.len(), 1);
+    assert!(
+        b.v2_ops
+            .iter()
+            .any(|op| matches!(op, SlidePatchOpV2::UpdateNotes { slide_id, .. } if slide_id == "g12345_slide0"))
+    );
+
+    // Re-sync with matching SHA-256 elides the PNG blob completely!
+    let mut live_same = live_v2;
+    live_same.elements[0].blob_sha256 = Some(b.image_ops[0].blob_sha256.clone());
+    let (b2_opt, _, rep2) = reconcile_slide_snapshot(&live_same, deck, &assets);
+    assert!(rep2.ok);
+    let b2 = b2_opt.expect("v2 slide bundle 2");
+    assert!(
+        b2.blobs.is_empty(),
+        "unchanged slide image must send 0 bytes"
+    );
+    assert!(b2.image_ops[0].unchanged);
 }

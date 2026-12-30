@@ -7,4 +7,5 @@ pub mod deck;
 pub mod diag;
 pub mod layout;
 pub mod patch;
+pub mod sha256;
 pub mod span;

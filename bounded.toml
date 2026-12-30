@@ -40,9 +40,19 @@ violates = ["MutantShrinkBelowMin", "MutantRaggedPeerRow"]
 
 [alloy.AnchorAlignment]
 file = "spec/AnchorAlignment.als"
-passes = ["AdmittedPatchPreservesNewlineAndComments"]
+passes = [
+  "AdmittedPatchPreservesNewlineAndComments",
+  "TabScopedPatchNeverMutatesSiblingTab",
+  "ImageTargetNeverHitsTableOrClamps",
+]
 probes = ["NonVacuousSafeEdit"]
-violates = ["MutantDeletesProtectedNewline", "MutantWipesUnresolvedComment"]
+violates = [
+  "MutantDeletesProtectedNewline",
+  "MutantWipesUnresolvedComment",
+  "MutantOmittedTabId",
+  "MutantClampedImageIndex",
+  "MutantImageOnTableChild",
+]
 
 # ---- TLA+ / TLC temporal protocol models ----
 
@@ -54,7 +64,9 @@ invariants = [
   "NoSilentHumanEditClobber",
   "NoUnexcusedCommentLoss",
   "StaleRevisionAbortsAtomically",
+  "StrictPreflightZeroPartialMutation",
   "CrashRetryIdempotent",
+  "NewTablesPopulatedBeforeSync",
 ]
 properties = ["EventuallySyncedOrAborted"]
 
@@ -65,6 +77,7 @@ properties = ["EventuallySyncedOrAborted"]
 "spec/LiveDocSync.mutant-SkipBaseRevCheck.cfg" = "NoSilentHumanEditClobber"
 "spec/LiveDocSync.mutant-IgnoreCommentGuard.cfg" = "NoUnexcusedCommentLoss"
 "spec/LiveDocSync.mutant-NonIdempotentImage.cfg" = "CrashRetryIdempotent"
+"spec/LiveDocSync.mutant-SkipPreflight.cfg" = "StrictPreflightZeroPartialMutation"
 
 [tla.DocFixLoop]
 file = "spec/DocFixLoop.tla"
@@ -91,6 +104,7 @@ invariants = [
   "TypeOK",
   "ObjectIdAndCommentsPreserved",
   "NoStaleRevisionOverwrite",
+  "AllOrNothingStrictApply",
 ]
 properties = ["EventuallyTerminal"]
 
@@ -100,3 +114,4 @@ properties = ["EventuallyTerminal"]
 [tla.LiveSlideSync.violates]
 "spec/LiveSlideSync.mutant-SkipRevisionGuard.cfg" = "NoStaleRevisionOverwrite"
 "spec/LiveSlideSync.mutant-DeleteInsertWipesComments.cfg" = "ObjectIdAndCommentsPreserved"
+"spec/LiveSlideSync.mutant-SilentSkipAllowsPartialApply.cfg" = "AllOrNothingStrictApply"

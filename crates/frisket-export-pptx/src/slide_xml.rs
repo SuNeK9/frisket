@@ -17,7 +17,7 @@ use crate::xml::{hex6, sub_to_emu};
 pub(crate) fn build_slide_xml(
     deck: &PlacedDeck,
     slide: &PlacedSlide,
-    media_map: &BTreeMap<String, String>,
+    media_map: &BTreeMap<String, (String, String)>,
 ) -> (String, Vec<(String, String, String)>) {
     let kit = &deck.kit;
     let paper = hex6(&kit.palette.paper_hex);
@@ -158,7 +158,7 @@ xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\n\
 fn emit_element(
     el: &PlacedSlideElement,
     kit: &KitSpec,
-    media_map: &BTreeMap<String, String>,
+    media_map: &BTreeMap<String, (String, String)>,
     next_id: &mut u32,
     next_rid: &mut usize,
     rels: &mut Vec<(String, String, String)>,
@@ -312,7 +312,7 @@ fn emit_element(
                 sub_to_emu(pt_to_sub(24))
             };
             let img_cy = (cy - cap_h).max(1);
-            if let Some(media_file) = media_map.get(src) {
+            if let Some((media_file, digest)) = media_map.get(src) {
                 let rid = format!("rId{}", *next_rid);
                 *next_rid += 1;
                 rels.push((
@@ -321,7 +321,16 @@ fn emit_element(
                         .to_owned(),
                     format!("../media/{media_file}"),
                 ));
-                body.push_str(&pic_shape(*next_id, &el.object_id, &rid, x, y, cx, img_cy));
+                body.push_str(&pic_shape(
+                    *next_id,
+                    &el.object_id,
+                    Some(digest.as_str()),
+                    &rid,
+                    x,
+                    y,
+                    cx,
+                    img_cy,
+                ));
                 *next_id += 1;
                 if !caption.is_empty() {
                     let cap_c = (i64::from(kit.scale.caption_size_sub) * 100
@@ -441,7 +450,7 @@ fn emit_card(
     }
     body.push_str(&rich_lines_text_box(
         *next_id,
-        &format!("{}-txt", el.object_id),
+        &el.object_id,
         x + sub_to_emu(pt_to_sub(14)),
         y + sub_to_emu(pt_to_sub(22)),
         (cx - sub_to_emu(pt_to_sub(28))).max(1),

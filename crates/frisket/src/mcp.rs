@@ -18,7 +18,8 @@ use serde_json::{Map, Value, json};
 
 use frisket_engine::{
     GUIDE, GUIDE_SLIDES, HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets,
-    check_source_with_assets, fix_source, format_source, is_deck_source, reconcile_snapshot_json,
+    check_source_with_assets, fix_source, format_source, is_deck_source, reconcile_doc_empty,
+    reconcile_snapshot_json_for_tab,
 };
 
 use crate::mcp_render::{assets_from_args, call_render};
@@ -176,11 +177,25 @@ fn call_reconcile(id: Value, args: Option<&Map<String, Value>>) -> Value {
     let Some(source) = args.and_then(|a| a.get("source")).and_then(Value::as_str) else {
         return rpc_error(id, -32602, "reconcile requires string `source`");
     };
-    let Some(snapshot) = args.and_then(|a| a.get("snapshot")).and_then(Value::as_str) else {
-        return rpc_error(id, -32602, "reconcile requires string `snapshot`");
-    };
+    let empty = args
+        .and_then(|a| a.get("empty"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let tab = args.and_then(|a| a.get("tab")).and_then(Value::as_str);
     let assets = assets_from_args(args);
-    let (patch, report) = reconcile_snapshot_json(snapshot, source, &assets);
+    let (patch, report) = if empty {
+        let (_, json_opt, rep) = reconcile_doc_empty(source, &assets, tab.map(str::to_owned));
+        (json_opt, rep)
+    } else {
+        let Some(snapshot) = args.and_then(|a| a.get("snapshot")).and_then(Value::as_str) else {
+            return rpc_error(
+                id,
+                -32602,
+                "reconcile requires string `snapshot` or `empty: true`",
+            );
+        };
+        reconcile_snapshot_json_for_tab(snapshot, source, &assets, tab)
+    };
     let body = json!({ "ok": report.ok, "patch": patch, "report": report });
     tool_text_ok(id, serde_json::to_string(&body).unwrap_or_default())
 }
@@ -269,13 +284,15 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "reconcile",
-            "description": "Compute a comment-safe Google Docs or Slides PatchBundle against a live JSON snapshot.",
+            "description": "Compute a comment-safe Google Docs or Slides PatchBundle against a live JSON snapshot, or build from an empty Doc (`empty: true`).",
             "inputSchema": {
                 "type": "object",
-                "required": ["source", "snapshot"],
+                "required": ["source"],
                 "properties": {
                     "source": { "type": "string" },
                     "snapshot": { "type": "string" },
+                    "empty": { "type": "boolean" },
+                    "tab": { "type": "string" },
                     "files": { "type": "object", "additionalProperties": { "type": "string" } }
                 }
             }
@@ -334,5 +351,28 @@ mod tests {
         let raw_b64 = payload["data"].as_str().expect("base64 docx");
         let decoded = crate::mcp_render::decode_base64(raw_b64).expect("decoded zip");
         assert!(decoded.starts_with(b"PK\x03\x04"));
+
+        let empty_req = json!({
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {
+                "name": "reconcile",
+                "arguments": { "source": src, "empty": true, "tab": "t.0" }
+            }
+        });
+        let empty_resp = handle_line(&empty_req.to_string()).expect("reconcile empty");
+        let empty_payload: Value = serde_json::from_str(
+            empty_resp["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap_or("{}"),
+        )
+        .expect("empty payload");
+        assert_eq!(empty_payload["ok"], true);
+        let patch_str = empty_payload["patch"].as_str().expect("patch json");
+        assert!(patch_str.contains("frisket.patch/v2"));
+        assert!(
+            patch_str.contains("\"tab_id\": \"t.0\"") || patch_str.contains("\"tab_id\":\"t.0\"")
+        );
     }
 }

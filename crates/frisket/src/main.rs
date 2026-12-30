@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+mod apps_script;
 mod mcp;
 mod mcp_render;
 
@@ -12,9 +13,10 @@ use std::process::ExitCode;
 use frisket_engine::{
     GUIDE, GUIDE_SLIDES, HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets,
     check_source_with_assets, collect_asset_paths, fix_source, format_source, is_deck_source,
-    reconcile_snapshot_json, render_deck_html_with_assets, render_deck_pdf_with_assets,
-    render_deck_pptx_with_assets, render_source_docx_with_assets, render_source_html_with_assets,
-    render_source_html_workbench, render_source_pdf_with_assets, render_source_typst,
+    reconcile_doc_empty, reconcile_snapshot_json_for_tab, render_deck_html_with_assets,
+    render_deck_pdf_with_assets, render_deck_pptx_with_assets, render_source_docx_with_assets,
+    render_source_html_with_assets, render_source_html_workbench, render_source_pdf_with_assets,
+    render_source_typst,
 };
 use frisket_model::diag::Report;
 use frisket_model::layout::AssetMap;
@@ -46,6 +48,7 @@ fn main() -> ExitCode {
         "fmt" => cmd_fmt(&args[1..]),
         "render" => cmd_render(&args[1..]),
         "reconcile" => cmd_reconcile(&args[1..]),
+        "apps-script" => apps_script::cmd_apps_script(&args[1..]),
         "mcp" => mcp::serve(),
         other => {
             eprintln!(
@@ -220,6 +223,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     };
     let before_path = parse_flag(&args[1..], "--before");
+    let tab_id = parse_flag(&args[1..], "--tab").map(str::to_owned);
     let (src, assets) = match read_doc_and_assets(path) {
         Ok(pair) => pair,
         Err(msg) => {
@@ -227,6 +231,7 @@ fn cmd_render(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let out_name = out_path.to_str().unwrap_or("").to_ascii_lowercase();
     let ext = out_path
         .extension()
         .and_then(|e| e.to_str())
@@ -234,7 +239,10 @@ fn cmd_render(args: &[String]) -> ExitCode {
         .to_ascii_lowercase();
     let deck_mode = is_deck_source(&src);
 
-    let (bytes_opt, report) = if ext == "pptx" {
+    let (bytes_opt, report) = if out_name.ends_with(".gdoc.json") {
+        let (_, json_opt, r) = reconcile_doc_empty(&src, &assets, tab_id);
+        (json_opt.map(String::into_bytes), r)
+    } else if ext == "pptx" {
         render_deck_pptx_with_assets(&src, &assets)
     } else if ext == "docx" {
         render_source_docx_with_assets(&src, &assets)
@@ -278,13 +286,18 @@ fn cmd_render(args: &[String]) -> ExitCode {
 
 fn cmd_reconcile(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
-        eprintln!("usage: frisket reconcile <file.md> --snapshot <live.json> -o <patch.json>");
+        eprintln!(
+            "usage: frisket reconcile <file.md> (--snapshot <live.json> | --empty) [--tab <id-or-title>] -o <patch.json>"
+        );
         return ExitCode::from(2);
     };
-    let Some(snap_path) = parse_flag(&args[1..], "--snapshot") else {
-        eprintln!("frisket reconcile: missing `--snapshot <live.json>`");
+    let empty_mode = args[1..].iter().any(|a| a == "--empty");
+    let snap_path = parse_flag(&args[1..], "--snapshot");
+    let tab_opt = parse_flag(&args[1..], "--tab");
+    if !empty_mode && snap_path.is_none() {
+        eprintln!("frisket reconcile: pass either `--snapshot <live.json>` or `--empty`");
         return ExitCode::from(2);
-    };
+    }
     let Some(out_path) = parse_output_flag(&args[1..]) else {
         eprintln!("frisket reconcile: missing `-o <patch.json>`");
         return ExitCode::from(2);
@@ -296,14 +309,21 @@ fn cmd_reconcile(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let (snap_src, _) = match read_doc_and_assets(snap_path) {
-        Ok(pair) => pair,
-        Err(msg) => {
-            eprintln!("frisket: {msg}");
-            return ExitCode::from(2);
-        }
+    let (patch_opt, report) = if empty_mode {
+        let (_, json_opt, r) = reconcile_doc_empty(&src, &assets, tab_opt.map(str::to_owned));
+        (json_opt, r)
+    } else if let Some(sp) = snap_path {
+        let (snap_src, _) = match read_doc_and_assets(sp) {
+            Ok(pair) => pair,
+            Err(msg) => {
+                eprintln!("frisket: {msg}");
+                return ExitCode::from(2);
+            }
+        };
+        reconcile_snapshot_json_for_tab(&snap_src, &src, &assets, tab_opt)
+    } else {
+        return ExitCode::from(2);
     };
-    let (patch_opt, report) = reconcile_snapshot_json(&snap_src, &src, &assets);
     let Some(patch_json) = patch_opt else {
         print_report(path, &report, "text");
         return ExitCode::from(1);
@@ -316,7 +336,7 @@ fn cmd_reconcile(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn parse_flag<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
+pub(crate) fn parse_flag<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     let mut i = 0;
     while i + 1 < args.len() {
         if args[i] == flag {
@@ -327,7 +347,7 @@ fn parse_flag<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
     None
 }
 
-fn parse_output_flag(args: &[String]) -> Option<PathBuf> {
+pub(crate) fn parse_output_flag(args: &[String]) -> Option<PathBuf> {
     let mut i = 0;
     while i + 1 < args.len() {
         if args[i] == "-o" || args[i] == "--output" {
@@ -366,9 +386,14 @@ fn print_usage() {
     println!("  frisket fix <file.md> [--in-place] [--format json|text]");
     println!("  frisket fmt <file.md> [--check]");
     println!(
-        "  frisket render <file.md> -o <out.pdf|out.docx|out.pptx|out.html|out.typ> [--before <old.md>]"
+        "  frisket render <file.md> -o <out.pdf|out.docx|out.pptx|out.html|out.typ|out.gdoc.json> [--before <old.md>] [--tab <id>]"
     );
-    println!("  frisket reconcile <file.md> --snapshot <live.json> -o <patch.json>");
+    println!(
+        "  frisket reconcile <file.md> (--snapshot <live.json> | --empty) [--tab <id-or-title>] -o <patch.json>"
+    );
+    println!(
+        "  frisket apps-script <docs|slides> [--mode standalone|library|stub] [--library-id <ID>] [-o <dir>]"
+    );
     println!("  frisket mcp");
     println!("  frisket --version");
 }

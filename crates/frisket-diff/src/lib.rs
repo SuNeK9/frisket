@@ -1,13 +1,24 @@
-//! Sub-paragraph live-AST reconciliation and comment-collision pre-flight checks (`#17`, `#18`, `#29`).
+//! Sub-paragraph live-AST reconciliation and comment-collision pre-flight checks (`#17`, `#18`, `#29`, `#32`, `#33`).
 
 #![forbid(unsafe_code)]
 
+mod b64;
+pub mod docs_empty;
+pub mod docs_styles;
+pub mod docs_v2;
+mod docs_v2_images;
+pub mod myers;
 pub mod slides;
+mod slides_ops;
+
+use std::collections::BTreeMap;
 
 use frisket_kernel::patch::{comment_anchor_survives, patch_length_delta_ok, utf16_delete_safe};
 use frisket_model::diag::{Diagnostic, Severity};
 use frisket_model::patch::{LiveSnapshot, PATCH_SCHEMA, PatchBundle, PatchOp};
 
+pub use docs_empty::build_empty_doc_bundle;
+pub use docs_v2::diff_doc_v2;
 pub use slides::diff_slide_deck;
 
 /// Compute a minimal UTF-16 sub-paragraph prefix/suffix diff against a live snapshot, verified
@@ -112,7 +123,12 @@ pub fn diff_plain_text(live: &LiveSnapshot, target_text: &str) -> (PatchBundle, 
         document_id: live.document_id.clone(),
         base_revision_id: live.revision_id.clone(),
         tab_id: live.tab_id.clone(),
+        strict: true,
         ops,
+        text_ops: Vec::new(),
+        image_ops: Vec::new(),
+        blobs: BTreeMap::new(),
+        expected_body_children: None,
     };
     (bundle, diags)
 }

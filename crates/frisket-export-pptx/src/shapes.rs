@@ -43,7 +43,7 @@ pub(crate) fn rect_shape(
         None => "<a:ln><a:noFill/></a:ln>".to_owned(),
     };
     format!(
-        "      <p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>\
+        "      <p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{0}\" title=\"frisket:bg:{0}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>\
 <p:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>\
 {geom}<a:solidFill><a:srgbClr val=\"{fill_hex}\"/></a:solidFill>{ln}</p:spPr></p:sp>\n",
         xml_esc(name)
@@ -86,7 +86,7 @@ pub(crate) fn rich_text_box(
         paras.push_str("<a:p/>");
     }
     format!(
-        "      <p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{}\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>\
+        "      <p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{0}\" title=\"frisket:el:{0}\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>\
 <p:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>\
 <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>\
 <p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\"/><a:lstStyle/>{paras}</p:txBody></p:sp>\n",
@@ -324,7 +324,7 @@ pub(crate) fn rich_lines_text_box(
         paras.push_str("<a:p/>");
     }
     format!(
-        "      <p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{}\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>\
+        "      <p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{0}\" title=\"frisket:el:{0}\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>\
 <p:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>\
 <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>\
 <p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\"/><a:lstStyle/>{paras}</p:txBody></p:sp>\n",
@@ -394,7 +394,7 @@ pub(crate) fn table_frame(
         trs.push_str("</a:tr>");
     }
     format!(
-        "      <p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"{id}\" name=\"{}\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>\
+        "      <p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"{id}\" name=\"{0}\" title=\"frisket:el:{0}\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>\
 <p:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></p:xfrm>\
 <a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">\
 <a:tbl><a:tblPr firstRow=\"1\"/><a:tblGrid>{grid}</a:tblGrid>{trs}</a:tbl>\
@@ -403,21 +403,25 @@ pub(crate) fn table_frame(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn pic_shape(
     id: u32,
     name: &str,
+    sha256: Option<&str>,
     rid: &str,
     x: i64,
     y: i64,
     cx: i64,
     cy: i64,
 ) -> String {
+    let tag = frisket_model::sha256::format_slide_tag(name, sha256);
     format!(
-        "      <p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"{}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>\
+        "      <p:pic><p:nvPicPr><p:cNvPr id=\"{id}\" name=\"{}\" title=\"{}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>\
 <p:blipFill><a:blip r:embed=\"{rid}\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>\
 <p:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>\
 <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>\n",
-        xml_esc(name)
+        xml_esc(name),
+        xml_esc(&tag)
     )
 }
 

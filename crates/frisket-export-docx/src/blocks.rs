@@ -48,7 +48,7 @@ pub(crate) fn push_table_separator(out: &mut String) {
 pub(crate) fn render_block_docx(
     kind: &PlacedKind,
     kit: &KitSpec,
-    image_rids: &BTreeMap<String, String>,
+    image_rids: &BTreeMap<String, (String, String)>,
     next_docpr_id: &mut u32,
     out: &mut String,
 ) {
@@ -265,7 +265,7 @@ fn render_figure_grid(
     caption: &str,
     items: &[PlacedSubFigure],
     kit: &KitSpec,
-    image_rids: &BTreeMap<String, String>,
+    image_rids: &BTreeMap<String, (String, String)>,
     next_docpr_id: &mut u32,
     out: &mut String,
 ) {
@@ -290,7 +290,7 @@ fn render_figure_grid(
             "<w:tc><w:tcPr><w:tcW w:w=\"{col_pct}\" w:type=\"pct\"/><w:vAlign w:val=\"center\"/></w:tcPr>\
              <w:p><w:pPr><w:jc w:val=\"center\"/><w:spacing w:before=\"40\" w:after=\"60\"/></w:pPr>"
         ));
-        if let Some(rid) = image_rids.get(&item.src) {
+        if let Some((rid, digest)) = image_rids.get(&item.src) {
             let cx = sub_to_emu((item.img_rect.x1 - item.img_rect.x0).max(4));
             let cy = sub_to_emu((item.img_rect.y1 - item.img_rect.y0).max(4));
             let docpr_id = *next_docpr_id;
@@ -300,12 +300,13 @@ fn render_figure_grid(
             } else {
                 &item.caption
             });
+            let tag = escape_xml(&frisket_model::sha256::format_fig_tag(&item.src, digest));
             out.push_str(&format!(
                 "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">\
                  <wp:extent cx=\"{cx}\" cy=\"{cy}\"/>\
-                 <wp:docPr id=\"{docpr_id}\" name=\"SubFig{docpr_id}\" descr=\"{alt}\"/>\
+                 <wp:docPr id=\"{docpr_id}\" name=\"{tag}\" descr=\"{alt}\"/>\
                  <a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">\
-                 <pic:pic><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"{alt}\"/><pic:cNvPicPr/></pic:nvPicPr>\
+                 <pic:pic><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"{tag}\"/><pic:cNvPicPr/></pic:nvPicPr>\
                  <pic:blipFill><a:blip r:embed=\"{rid}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>\
                  <pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>\
                  <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>\

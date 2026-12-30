@@ -22,4 +22,8 @@ step "stage crates stay independent"; python3 scripts/check_star.py
 step "process files"
 python3 scripts/rfc_frontmatter.py --self-test
 python3 scripts/rfc_frontmatter.py
+if command -v node >/dev/null 2>&1; then
+    step "Apps Script v2 V8 mock-API harness"
+    node scripts/apps-script/test-v8.mjs
+fi
 printf '\nGATE OK\n'

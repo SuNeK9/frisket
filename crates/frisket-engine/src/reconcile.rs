@@ -1,11 +1,14 @@
 //! Comment-safe live Docs & Slides reconciliation (`#18`, `#29`) and `.typ` Typst export (`#19`).
 
-use frisket_diff::{diff_plain_text, diff_slide_deck};
+use frisket_diff::{build_empty_doc_bundle, diff_doc_v2, diff_plain_text, diff_slide_deck};
 use frisket_export_gdocs::encode_patch_bundle;
 use frisket_export_gslides::encode_slide_patch_bundle;
 use frisket_model::diag::{Diagnostic, Report, Severity};
 use frisket_model::layout::{AssetMap, PlacedDoc, PlacedKind};
-use frisket_model::patch::{LiveSlideSnapshot, LiveSnapshot, PatchBundle, SlidePatchBundle};
+use frisket_model::patch::{
+    LiveSlideSnapshot, LiveSnapshot, PatchBundle, SLIDE_SNAPSHOT_SCHEMA, SLIDE_SNAPSHOT_SCHEMA_V2,
+    SNAPSHOT_SCHEMA_V2, SlidePatchBundle,
+};
 use frisket_source::{check_semantics, emit_typst, parse_document};
 
 use crate::{check_deck_with_assets, check_source_with_assets, tympan_bridge};
@@ -30,7 +33,7 @@ pub fn render_source_typst(src: &str) -> (Option<String>, Report) {
     }
 }
 
-/// Reconcile a Frisket Mark document against a live Google Docs snapshot (`#18`).
+/// Reconcile a Frisket Mark document against a live Google Docs snapshot (`#18`, `#32`).
 #[tauten::pure]
 #[must_use]
 pub fn reconcile_doc_snapshot(
@@ -38,12 +41,60 @@ pub fn reconcile_doc_snapshot(
     src: &str,
     assets: &AssetMap,
 ) -> (Option<PatchBundle>, Option<String>, Report) {
-    let (placed, mut report) = check_source_with_assets(src, assets);
+    reconcile_doc_snapshot_for_tab(live, src, assets, None)
+}
+
+/// Reconcile a Frisket Mark document against a live Google Docs snapshot targeting an optional
+/// tab id or title (`--tab`, `#32`).
+#[tauten::pure]
+#[must_use]
+pub fn reconcile_doc_snapshot_for_tab(
+    live: &LiveSnapshot,
+    src: &str,
+    assets: &AssetMap,
+    tab_override: Option<&str>,
+) -> (Option<PatchBundle>, Option<String>, Report) {
+    let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
+    let (placed, mut report) = check_source_with_assets(src, &compiled.assets);
     let Some(doc) = placed else {
         return (None, None, report);
     };
-    let target_plain = placed_doc_plain_text(&doc);
-    let (bundle, diff_diags) = diff_plain_text(live, &target_plain);
+    let use_v2 = live.schema == SNAPSHOT_SCHEMA_V2
+        || !live.blocks.is_empty()
+        || !live.available_tabs.is_empty()
+        || tab_override.is_some()
+        || live.has_suggestions;
+    let (bundle, diff_diags) = if use_v2 {
+        diff_doc_v2(live, &doc, &compiled.assets, tab_override)
+    } else {
+        let target_plain = placed_doc_plain_text(&doc);
+        diff_plain_text(live, &target_plain)
+    };
+    let mut all_diags = report.diagnostics;
+    all_diags.extend(diff_diags);
+    report = Report::new(report.kit, report.pages, report.reading, all_diags);
+    if !report.ok {
+        return (Some(bundle), None, report);
+    }
+    let json = encode_patch_bundle(&bundle).ok();
+    (Some(bundle), json, report)
+}
+
+/// Emit a complete **Build-from-Empty** `frisket.patch/v2` JSON bundle for populating a blank
+/// Google Doc in-place (`frisket reconcile --empty` / `frisket render -o out.gdoc.json`, `#32`).
+#[tauten::pure]
+#[must_use]
+pub fn reconcile_doc_empty(
+    src: &str,
+    assets: &AssetMap,
+    tab_id: Option<String>,
+) -> (Option<PatchBundle>, Option<String>, Report) {
+    let compiled = tympan_bridge::compile_tympan_assets(assets, "light");
+    let (placed, mut report) = check_source_with_assets(src, &compiled.assets);
+    let Some(doc) = placed else {
+        return (None, None, report);
+    };
+    let (bundle, diff_diags) = build_empty_doc_bundle(&doc, &compiled.assets, "", "", tab_id, true);
     let mut all_diags = report.diagnostics;
     all_diags.extend(diff_diags);
     report = Report::new(report.kit, report.pages, report.reading, all_diags);
@@ -78,7 +129,7 @@ pub fn reconcile_slide_snapshot(
     (Some(bundle), json, report)
 }
 
-/// Reconcile from a raw JSON snapshot file (auto-detecting Docs vs Slides schema).
+/// Reconcile from a raw JSON snapshot file (auto-detecting `v1`/`v2` Docs vs Slides schema).
 #[tauten::pure]
 #[must_use]
 pub fn reconcile_snapshot_json(
@@ -86,7 +137,21 @@ pub fn reconcile_snapshot_json(
     src: &str,
     assets: &AssetMap,
 ) -> (Option<String>, Report) {
-    if snapshot_json.contains("frisket.slide-snapshot/v1") {
+    reconcile_snapshot_json_for_tab(snapshot_json, src, assets, None)
+}
+
+/// Reconcile from a raw JSON snapshot file with an optional Docs `--tab` override (`#32`).
+#[tauten::pure]
+#[must_use]
+pub fn reconcile_snapshot_json_for_tab(
+    snapshot_json: &str,
+    src: &str,
+    assets: &AssetMap,
+    tab_override: Option<&str>,
+) -> (Option<String>, Report) {
+    if snapshot_json.contains(SLIDE_SNAPSHOT_SCHEMA)
+        || snapshot_json.contains(SLIDE_SNAPSHOT_SCHEMA_V2)
+    {
         match serde_json::from_str::<LiveSlideSnapshot>(snapshot_json) {
             Ok(live) => {
                 let (_, json, rep) = reconcile_slide_snapshot(&live, src, assets);
@@ -100,7 +165,8 @@ pub fn reconcile_snapshot_json(
     } else {
         match serde_json::from_str::<LiveSnapshot>(snapshot_json) {
             Ok(live) => {
-                let (_, json, rep) = reconcile_doc_snapshot(&live, src, assets);
+                let (_, json, rep) =
+                    reconcile_doc_snapshot_for_tab(&live, src, assets, tab_override);
                 (json, rep)
             }
             Err(e) => (
