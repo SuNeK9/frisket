@@ -7,7 +7,7 @@ use frisket_model::layout::{KitSpec, PlacedBlock, PlacedKind, PlacedLine, RunSty
 use pdf_writer::{Content, Name, Ref, Str};
 
 use crate::draw_banner::{draw_banner, draw_code, draw_heading, draw_math};
-use crate::draw_blocks::{draw_callout, draw_figure, draw_list, draw_table};
+use crate::draw_blocks::{draw_callout, draw_figure, draw_figure_grid, draw_list, draw_table};
 use crate::draw_tympan::{TympanVector, emit_rounded_rect_path};
 use crate::fonts::{FontEncoder, PdfFontSlot};
 
@@ -199,6 +199,17 @@ pub(crate) fn draw_block(
         } => {
             draw_figure(
                 content, page_h, number, src, caption, *img_rect, *frame, kit, enc, image_refs,
+                drawings,
+            );
+        }
+        PlacedKind::FigureGrid {
+            number,
+            caption,
+            items,
+            ..
+        } => {
+            draw_figure_grid(
+                content, x0, x1, bot_y, page_h, number, caption, items, kit, enc, image_refs,
                 drawings,
             );
         }

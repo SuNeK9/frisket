@@ -111,3 +111,48 @@ fn escape_attr(s: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
 }
+
+/// Render a side-by-side Google-Docs-safe `::: figure-grid` as a borderless equal-column table.
+pub(crate) fn render_figure_grid_html(
+    number: &str,
+    caption: &str,
+    items: &[frisket_model::layout::PlacedSubFigure],
+    kit: &frisket_model::layout::KitSpec,
+    assets: &frisket_model::layout::AssetMap,
+    out: &mut String,
+) {
+    if items.is_empty() {
+        return;
+    }
+    let hf = heading_font(kit);
+    let w_pct = 100 / items.len().max(1);
+    out.push_str(
+        "<table style=\"width:100%;border-collapse:collapse;border:0pt solid #ffffff;margin:10pt 0 6pt 0;\"><tr>",
+    );
+    for item in items {
+        out.push_str(&format!(
+            "<td style=\"width:{w_pct}%;border:0pt solid #ffffff;padding:4pt 7pt;vertical-align:middle;text-align:center;\">"
+        ));
+        render_figure_html(
+            &item.label,
+            &item.src,
+            &item.caption,
+            item.img_rect,
+            item.frame,
+            kit,
+            assets,
+            out,
+        );
+        out.push_str("</td>");
+    }
+    out.push_str("</tr></table>");
+    if !caption.is_empty() {
+        out.push_str(&format!(
+            "<p dir=\"ltr\" style=\"margin-top:0pt;margin-bottom:14pt;text-align:center;\"><span style=\"font-family:{hf};font-size:9pt;font-weight:700;color:{};background-color:transparent;\">{}:&#160;</span><span style=\"font-family:{hf};font-size:9pt;font-style:italic;color:{};background-color:transparent;\">{}</span></p>",
+            kit.palette.muted_hex,
+            escape_attr(number),
+            kit.palette.muted_hex,
+            escape_attr(caption)
+        ));
+    }
+}

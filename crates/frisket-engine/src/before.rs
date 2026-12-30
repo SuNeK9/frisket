@@ -139,6 +139,7 @@ fn block_label(block: &PlacedBlock) -> String {
         PlacedKind::Callout { role, .. } => format!("callout({role})"),
         PlacedKind::Table { rows, .. } => format!("table({} rows)", rows.len()),
         PlacedKind::Figure { src, .. } => format!("figure({src})"),
+        PlacedKind::FigureGrid { items, .. } => format!("figure-grid({} items)", items.len()),
         PlacedKind::List { items, .. } => format!("list({} items)", items.len()),
         PlacedKind::Divider => "divider".to_owned(),
     }
@@ -195,6 +196,10 @@ fn block_fingerprint(block: &PlacedBlock) -> String {
             frame,
             ..
         } => format!("F:{src}|{caption}|{frame:?}"),
+        PlacedKind::FigureGrid { caption, items, .. } => {
+            let srcs: Vec<&str> = items.iter().map(|i| i.src.as_str()).collect();
+            format!("FG:{caption}|{}", srcs.join(","))
+        }
         PlacedKind::List { ordered, items } => {
             let mut s = format!("L:{ordered}|");
             for item in items {

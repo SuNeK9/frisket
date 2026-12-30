@@ -137,12 +137,17 @@ fn emit_element_patch(
             }
         }
         SlideElementKind::Card {
+            metric,
             title_lines,
             paragraphs,
             bullets,
             ..
         } => {
-            let mut parts = title_lines.clone();
+            let mut parts = Vec::new();
+            if let Some(m) = metric {
+                parts.push(m.clone());
+            }
+            parts.extend(title_lines.iter().cloned());
             for p in paragraphs {
                 parts.push(
                     p.iter()

@@ -153,15 +153,25 @@ fn decode_referenced_images(
     drawings: &BTreeMap<String, TympanVector>,
 ) -> BTreeMap<String, DecodedImage> {
     let mut out = BTreeMap::new();
-    for block in &doc.blocks {
-        if let PlacedKind::Figure { src, .. } = &block.kind
-            && !src.is_empty()
+    let mut try_insert = |src: &str| {
+        if !src.is_empty()
             && !drawings.contains_key(src)
             && !out.contains_key(src)
             && let Some(raw) = assets.pngs.get(src)
             && let Some(img) = decode_png_rgb(raw)
         {
-            out.insert(src.clone(), img);
+            out.insert(src.to_owned(), img);
+        }
+    };
+    for block in &doc.blocks {
+        match &block.kind {
+            PlacedKind::Figure { src, .. } => try_insert(src),
+            PlacedKind::FigureGrid { items, .. } => {
+                for item in items {
+                    try_insert(&item.src);
+                }
+            }
+            _ => {}
         }
     }
     out

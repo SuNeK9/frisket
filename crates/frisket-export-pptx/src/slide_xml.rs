@@ -246,6 +246,7 @@ fn emit_element(
         }
         SlideElementKind::Card {
             role,
+            metric,
             title_lines,
             body_size_sub,
             paragraphs,
@@ -254,6 +255,7 @@ fn emit_element(
             emit_card(
                 el,
                 role,
+                metric.as_deref(),
                 title_lines,
                 *body_size_sub,
                 paragraphs,
@@ -366,6 +368,7 @@ fn emit_element(
 fn emit_card(
     el: &PlacedSlideElement,
     role: &str,
+    metric: Option<&str>,
     title_lines: &[String],
     body_size_sub: i32,
     paragraphs: &[Vec<PlacedLine>],
@@ -413,9 +416,20 @@ fn emit_card(
 
     let title_c = (i64::from(kit.scale.h3_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1400);
     let body_c = (i64::from(body_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1200);
-    let heading_paras: Vec<RichPara<'_>> = title_lines
-        .iter()
-        .map(|tl| RichPara {
+    let mut heading_paras: Vec<RichPara<'_>> = Vec::new();
+    if let Some(m) = metric {
+        heading_paras.push(RichPara {
+            text: m,
+            font: &kit.fonts.heading,
+            size_hundredths: (title_c * 225 / 100).min(3400),
+            bold: true,
+            color_hex: &txt,
+            align: "l",
+            space_after_pt: 6,
+        });
+    }
+    for tl in title_lines {
+        heading_paras.push(RichPara {
             text: tl.as_str(),
             font: &kit.fonts.heading,
             size_hundredths: title_c,
@@ -423,8 +437,8 @@ fn emit_card(
             color_hex: &txt,
             align: "l",
             space_after_pt: 6,
-        })
-        .collect();
+        });
+    }
     body.push_str(&rich_lines_text_box(
         *next_id,
         &format!("{}-txt", el.object_id),

@@ -249,3 +249,36 @@ pub fn ooxml_twip_ok(sub: i64, twip: i64) -> bool {
     let diff = if sub >= prod { sub - prod } else { prod - sub };
     diff <= 1_270
 }
+
+/// Side-by-side `::: figure-grid` tiling law: certifies `2..=4` equal-width subfigure cells
+/// separated by `gutter` fit inside printable `measure` without overflow or overlap.
+#[must_use]
+pub fn figure_grid_fit_ok(count: i64, cell_w: i64, gutter: i64, measure: i64) -> bool {
+    if count < 2 {
+        return false;
+    }
+    if count > 4 {
+        return false;
+    }
+    if cell_w <= 0 {
+        return false;
+    }
+    if cell_w > MAX_PLACED_I64 {
+        return false;
+    }
+    if gutter < 0 {
+        return false;
+    }
+    if gutter > MAX_PLACED_I64 {
+        return false;
+    }
+    if measure <= 0 {
+        return false;
+    }
+    if measure > MAX_PLACED_I64 {
+        return false;
+    }
+    let total_cells = count * cell_w;
+    let total_gutters = (count - 1) * gutter;
+    total_cells + total_gutters <= measure
+}

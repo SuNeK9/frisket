@@ -33,10 +33,15 @@ pub(crate) fn place_card_grid(
     if cards.is_empty() {
         return;
     }
-    let rows = cards.len().div_ceil(cols.max(1));
+    let eff_cols = if cols == 0 {
+        cards.len().clamp(2, 4)
+    } else {
+        cols
+    };
+    let rows = cards.len().div_ceil(eff_cols);
     let total_w = area.x1 - area.x0;
     let total_h = area.y1 - area.y0;
-    let col_w = (total_w - gutter * (cols as i32 - 1)) / (cols as i32);
+    let col_w = (total_w - gutter * (eff_cols as i32 - 1)) / (eff_cols as i32);
     let max_row_h = (total_h - gutter * (rows as i32 - 1)) / (rows as i32);
     let inner_w = col_w.saturating_sub(pt_to_sub(28)).max(pt_to_sub(80));
     let body_sz = kit.scale.mono_size_sub.max(pt_to_sub(12));
@@ -44,7 +49,7 @@ pub(crate) fn place_card_grid(
     let title_lead = title_sz.saturating_mul(13) / 10;
 
     let mut measured = Vec::with_capacity(cards.len());
-    for (idx, (role, raw_title, kids)) in cards.iter().enumerate() {
+    for (idx, (role, metric, raw_title, kids)) in cards.iter().enumerate() {
         let title_lines = break_balanced(
             raw_title,
             inner_w,
@@ -54,20 +59,31 @@ pub(crate) fn place_card_grid(
         );
         let (paras, bullets, body_h) =
             measure_slot_text(kids, inner_w, body_sz, kit, refs, measurer);
-        let nat_h =
-            pt_to_sub(34) + title_lead.saturating_mul(title_lines.len().max(1) as i32) + body_h;
-        measured.push((idx, role.clone(), title_lines, paras, bullets, nat_h));
+        let metric_h = if metric.is_some() { pt_to_sub(42) } else { 0 };
+        let nat_h = pt_to_sub(34)
+            + metric_h
+            + title_lead.saturating_mul(title_lines.len().max(1) as i32)
+            + body_h;
+        measured.push((
+            idx,
+            role.clone(),
+            metric.clone(),
+            title_lines,
+            paras,
+            bullets,
+            nat_h,
+        ));
     }
 
     let mut row_heights = vec![0i32; rows];
     for (r, rh_slot) in row_heights.iter_mut().enumerate() {
-        let start = r * cols;
-        let end = ((r + 1) * cols).min(measured.len());
+        let start = r * eff_cols;
+        let end = ((r + 1) * eff_cols).min(measured.len());
         let mut rmin = i32::MAX;
         let mut rmax = 0i32;
         for m in &measured[start..end] {
-            rmin = rmin.min(m.5);
-            rmax = rmax.max(m.5);
+            rmin = rmin.min(m.6);
+            rmax = rmax.max(m.6);
         }
         if rmin > 0 && rmax > (rmin.saturating_mul(9) / 5) {
             diags.push(Diagnostic {
@@ -89,8 +105,8 @@ pub(crate) fn place_card_grid(
     let mut cur_y = area.y0.saturating_add(optical_slack_top(slack));
 
     for (r, &rh) in row_heights.iter().enumerate() {
-        let start = r * cols;
-        let end = ((r + 1) * cols).min(measured.len());
+        let start = r * eff_cols;
+        let end = ((r + 1) * eff_cols).min(measured.len());
         for (c, item) in measured[start..end].iter().enumerate() {
             let cx0 = area.x0 + (c as i32) * (col_w + gutter);
             let rect = Rect {
@@ -99,7 +115,7 @@ pub(crate) fn place_card_grid(
                 x1: cx0 + col_w,
                 y1: cur_y + rh,
             };
-            if !slide_slot_fits(inner_w, item.5, rect) {
+            if !slide_slot_fits(inner_w, item.6, rect) {
                 diags.push(Diagnostic {
                     code: "L010".to_owned(),
                     severity: Severity::Error,
@@ -116,10 +132,11 @@ pub(crate) fn place_card_grid(
                 rect: BoxRect::from(rect),
                 kind: SlideElementKind::Card {
                     role: item.1.clone(),
-                    title_lines: item.2.clone(),
+                    metric: item.2.clone(),
+                    title_lines: item.3.clone(),
                     body_size_sub: body_sz,
-                    paragraphs: item.3.clone(),
-                    bullets: item.4.clone(),
+                    paragraphs: item.4.clone(),
+                    bullets: item.5.clone(),
                 },
             });
         }
@@ -127,7 +144,9 @@ pub(crate) fn place_card_grid(
     }
 }
 
-fn collect_cards<'a>(blocks: &[&'a Block]) -> Vec<(String, String, &'a [Block])> {
+type RawCard<'a> = (String, Option<String>, String, &'a [Block]);
+
+fn collect_cards<'a>(blocks: &[&'a Block]) -> Vec<RawCard<'a>> {
     let mut out = Vec::new();
     for b in blocks {
         if let BlockKind::Container {
@@ -163,14 +182,18 @@ fn collect_cards<'a>(blocks: &[&'a Block]) -> Vec<(String, String, &'a [Block])>
 fn extract_card<'a>(
     attrs: &std::collections::BTreeMap<String, AttrValue>,
     kids: &'a [Block],
-) -> (String, String, &'a [Block]) {
+) -> RawCard<'a> {
     let role = match attrs.get("role") {
         Some(AttrValue::Ident(r) | AttrValue::Str(r)) => r.clone(),
         _ => "blue".to_owned(),
+    };
+    let metric = match attrs.get("metric") {
+        Some(AttrValue::Str(m)) => Some(typeset_prose(m)),
+        _ => None,
     };
     let title = match attrs.get("title") {
         Some(AttrValue::Str(t)) => typeset_prose(t),
         _ => "Card".to_owned(),
     };
-    (role, title, kids)
+    (role, metric, title, kids)
 }

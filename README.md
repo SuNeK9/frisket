@@ -18,9 +18,8 @@ typed `::: kind` blocks + embedded Tympan figures and raster assets), and compil
    deterministic Knuth–Plass line breaking, balanced ragged-right headings, penalty pagination,
    2-column academic flow with numbered math (`$$ {#eq:id}`), bibliography (`@cite:key`), optical
    hanging punctuation, 8 Swiss 16:9 slide templates, and a Lean-4 proof of zero overfull lines,
-   zero margin overruns, zero stranded headings, zero overlapping blocks/slots, exact figure
-   scaling/aspect parity, and `2:3` optical vertical slack (`31/31` Lean 4 kernel claims proved,
-   `0` panics, `0` unsafe).
+   exact figure scaling/aspect/grid parity, and `2:3` optical vertical slack (`32/32` Lean 4
+   kernel claims proved, `0` panics, `0` unsafe).
 2. **Pure-Rust `.docx` Documents & `.pptx` Slide Decks** — deterministic ZIP + OOXML WordprocessingML
    & DrawingML in exact `sub / 4` EMUs and `sub / 2540` twips, explicit `<w:rFonts>` on every run
    (`Plus Jakarta Sans`, `Inter`, `Source Serif 4`, `JetBrains Mono` — zero `Arial` fallback in
@@ -65,7 +64,7 @@ frisket (CLI) ─▶ frisket-engine ─▶ frisket-source ───────�
 All 13 library crates are pure (`effects = []` in `tauten.v2.toml`), offline (`deny.toml`),
 panic-free (`deny_panics = true`, zero ratchet debt), and never depend on sibling stage crates
 (`scripts/check_star.py`). `frisket-kernel` is `no_std`, integer-only, and dependency-free Rust
-translated to Lean 4 via Charon + Aeneas (`31/31` claims proved, `3` Alloy + `3` TLA+ bounded
+translated to Lean 4 via Charon + Aeneas (`32/32` claims proved, `3` Alloy + `3` TLA+ bounded
 models calibrated).
 
 ## Design

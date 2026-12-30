@@ -1103,4 +1103,41 @@ def typeset.ooxml_twip_ok (sub : Std.I64) (twip : Std.I64) : Result Bool := do
                        else prod - sub
           ok (diff <= 1270#i64)
 
+/-- [frisket_kernel::typeset::figure_grid_fit_ok]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 256:0-284:1
+    Visibility: public -/
+def typeset.figure_grid_fit_ok
+  (count : Std.I64) (cell_w : Std.I64) (gutter : Std.I64) (measure : Std.I64) :
+  Result Bool
+  := do
+  if count < 2#i64
+  then ok false
+  else
+    if count > 4#i64
+    then ok false
+    else
+      if cell_w <= 0#i64
+      then ok false
+      else
+        if cell_w > typeset.MAX_PLACED_I64
+        then ok false
+        else
+          if gutter < 0#i64
+          then ok false
+          else
+            if gutter > typeset.MAX_PLACED_I64
+            then ok false
+            else
+              if measure <= 0#i64
+              then ok false
+              else
+                if measure > typeset.MAX_PLACED_I64
+                then ok false
+                else
+                  let total_cells ← count * cell_w
+                  let i ← count - 1#i64
+                  let total_gutters ← i * gutter
+                  let i1 ← total_cells + total_gutters
+                  ok (i1 <= measure)
+
 end frisket_kernel

@@ -16,6 +16,7 @@ pub enum SlideTemplate {
     Split,
     ThreeCard,
     Grid2x2,
+    Metrics,
     Table,
     Figure,
 }
@@ -31,6 +32,7 @@ impl SlideTemplate {
             "split" => Some(Self::Split),
             "three-card" => Some(Self::ThreeCard),
             "grid-2x2" => Some(Self::Grid2x2),
+            "metrics" => Some(Self::Metrics),
             "table" => Some(Self::Table),
             "figure" => Some(Self::Figure),
             _ => None,
@@ -73,6 +75,8 @@ pub enum SlideElementKind {
     },
     Card {
         role: String,
+        #[serde(default)]
+        metric: Option<String>,
         title_lines: Vec<String>,
         body_size_sub: i32,
         paragraphs: Vec<Vec<PlacedLine>>,

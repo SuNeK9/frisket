@@ -137,6 +137,11 @@ pub fn layout_document(
             let h = img_rect.y1 - img_rect.y0;
             img_rect.y0 = rect.y0;
             img_rect.y1 = rect.y0.saturating_add(h);
+        } else if let PlacedKind::FigureGrid { items, .. } = &mut mb.kind {
+            for item in items {
+                item.img_rect.y0 = rect.y0.saturating_add(item.img_rect.y0);
+                item.img_rect.y1 = rect.y0.saturating_add(item.img_rect.y1);
+            }
         }
 
         placed.push(PlacedBlock {
@@ -390,6 +395,9 @@ fn summarize_kind(kind: &PlacedKind) -> Option<String> {
             let w_pt = (img_rect.x1 - img_rect.x0) / SUB_PER_PT;
             let h_pt = (img_rect.y1 - img_rect.y0) / SUB_PER_PT;
             Some(format!("{number} ({w_pt}×{h_pt}pt)"))
+        }
+        PlacedKind::FigureGrid { number, items, .. } => {
+            Some(format!("{number} ({}-up grid)", items.len()))
         }
         PlacedKind::Callout { title, .. } => Some(format!("Callout '{title}'")),
         _ => None,

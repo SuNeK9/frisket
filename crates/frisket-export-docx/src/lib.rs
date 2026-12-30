@@ -30,17 +30,27 @@ pub fn render_docx(doc: &PlacedDoc, assets: &AssetMap) -> Vec<u8> {
     let mut image_rels: Vec<(String, String)> = Vec::new();
     let mut media_bytes: Vec<(String, Vec<u8>)> = Vec::new();
 
-    for block in &doc.blocks {
-        if let PlacedKind::Figure { src, .. } = &block.kind
-            && !image_rids.contains_key(src)
+    let mut register_img = |src: &str| {
+        if !image_rids.contains_key(src)
             && let Some(raw) = assets.pngs.get(src)
         {
             let idx = image_rels.len() + 1;
             let rid = format!("rId{}", idx + 2);
             let file = format!("image{idx}.png");
-            image_rids.insert(src.clone(), rid.clone());
+            image_rids.insert(src.to_owned(), rid.clone());
             image_rels.push((rid, file.clone()));
             media_bytes.push((file, raw.clone()));
+        }
+    };
+    for block in &doc.blocks {
+        match &block.kind {
+            PlacedKind::Figure { src, .. } => register_img(src),
+            PlacedKind::FigureGrid { items, .. } => {
+                for item in items {
+                    register_img(&item.src);
+                }
+            }
+            _ => {}
         }
     }
 

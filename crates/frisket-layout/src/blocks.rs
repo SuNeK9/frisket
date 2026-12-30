@@ -2,14 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use frisket_kernel::typeset::{Rect, figure_parity_ok, line_fits_measure};
-use frisket_kernel::{SUB_PER_PT, SUB_PER_SCENE, pt_to_sub};
+use frisket_kernel::typeset::{Rect, line_fits_measure};
+use frisket_kernel::{SUB_PER_PT, pt_to_sub};
 use frisket_model::ast::{AttrValue, Block, BlockKind, ContainerKind, Inline, LeafKind};
 use frisket_model::diag::{Diagnostic, Severity};
-use frisket_model::layout::{AssetMap, FigureFrame, KitSpec, PlacedKind};
-use frisket_model::span::{BoxRect, Span};
+use frisket_model::layout::{AssetMap, KitSpec, PlacedKind};
+use frisket_model::span::Span;
 
-use crate::assets::{inspect_png, place_png_asset};
+use crate::assets::{layout_figure_block, layout_figure_grid};
 use crate::balanced::break_balanced;
 use crate::knuth_plass::break_paragraph;
 use crate::measure::{FaceKind, Measurer};
@@ -118,6 +118,32 @@ pub(crate) fn measure_block(
             }
         }
         BlockKind::Container {
+            kind: ContainerKind::FigureGrid,
+            id,
+            attrs,
+            children,
+        } => {
+            counters.fig += 1;
+            let (height, kind) = layout_figure_grid(
+                id.as_deref(),
+                counters.fig,
+                attrs,
+                children,
+                bounds,
+                assets,
+                block.span,
+                diags,
+            );
+            MeasuredBlock {
+                space_before: pt_to_sub(8),
+                space_after: pt_to_sub(12),
+                keep_with_next: false,
+                height,
+                kind,
+                para_lines: 0,
+            }
+        }
+        BlockKind::Container {
             kind,
             attrs,
             children,
@@ -136,7 +162,7 @@ pub(crate) fn measure_block(
         },
         BlockKind::Leaf { id, attrs, .. } => {
             counters.fig += 1;
-            measure_figure(
+            let (height, kind) = layout_figure_block(
                 id.as_deref(),
                 counters.fig,
                 attrs,
@@ -144,7 +170,15 @@ pub(crate) fn measure_block(
                 assets,
                 block.span,
                 diags,
-            )
+            );
+            MeasuredBlock {
+                space_before: pt_to_sub(8),
+                space_after: pt_to_sub(12),
+                keep_with_next: false,
+                height,
+                kind,
+                para_lines: 0,
+            }
         }
         BlockKind::PipeTable {
             headers,
@@ -316,118 +350,6 @@ fn measure_callout(
         },
         para_lines: 0,
     }
-}
-
-fn measure_figure(
-    id: Option<&str>,
-    fig_n: u32,
-    attrs: &BTreeMap<String, AttrValue>,
-    bounds: Rect,
-    assets: &AssetMap,
-    span: Span,
-    diags: &mut Vec<Diagnostic>,
-) -> MeasuredBlock {
-    let measure = bounds.x1.saturating_sub(bounds.x0);
-    let src = match attrs.get("src") {
-        Some(AttrValue::Str(s)) => s.clone(),
-        _ => String::new(),
-    };
-    let caption = match attrs.get("caption") {
-        Some(AttrValue::Str(s)) => typeset_prose(s),
-        _ => String::new(),
-    };
-    let scale = match attrs.get("scale") {
-        Some(AttrValue::Int(n)) => (*n).clamp(1, 4) as i32,
-        _ if assets.tympan_sources.contains_key(&src) => 3,
-        _ => 2,
-    };
-    let req_frame = match attrs.get("frame") {
-        Some(AttrValue::Str(s) | AttrValue::Ident(s)) => Some(s.as_str()),
-        _ => None,
-    };
-
-    let (img_w, img_h, frame, px_w, px_h) =
-        resolve_figure_box(&src, attrs, scale, req_frame, measure, assets, span, diags);
-    let img_x0 = bounds
-        .x0
-        .saturating_add((measure.saturating_sub(img_w)) / 2);
-    let caption_h = if caption.is_empty() { 0 } else { pt_to_sub(20) };
-    let img_rect = BoxRect {
-        x0: img_x0,
-        y0: 0,
-        x1: img_x0.saturating_add(img_w),
-        y1: img_h,
-    };
-    MeasuredBlock {
-        space_before: pt_to_sub(8),
-        space_after: pt_to_sub(12),
-        keep_with_next: false,
-        height: img_h.saturating_add(caption_h),
-        kind: PlacedKind::Figure {
-            id: id.map(ToOwned::to_owned),
-            number: format!("Figure\u{00A0}{fig_n}"),
-            src,
-            caption,
-            img_rect,
-            frame,
-            png_width_px: px_w,
-            png_height_px: px_h,
-        },
-        para_lines: 0,
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn resolve_figure_box(
-    src: &str,
-    attrs: &BTreeMap<String, AttrValue>,
-    scale: i32,
-    req_frame: Option<&str>,
-    measure: i32,
-    assets: &AssetMap,
-    span: Span,
-    diags: &mut Vec<Diagnostic>,
-) -> (i32, i32, FigureFrame, Option<u32>, Option<u32>) {
-    if let Some(png_bytes) = assets.pngs.get(src)
-        && let Some(m) = inspect_png(png_bytes)
-    {
-        let (w, h, fr) = place_png_asset(m, scale, req_frame, measure, Some(span), diags);
-        return (w, h, fr, Some(m.width_px), Some(m.height_px));
-    }
-    if let Some(AttrValue::Int(scene_w)) = attrs.get("scene_width") {
-        let sw = (*scene_w).clamp(1, 2000) as i32;
-        let placed_w = sw.saturating_mul(SUB_PER_SCENE);
-        if !figure_parity_ok(sw, placed_w) || placed_w > measure {
-            diags.push(Diagnostic {
-                code: "F003".to_owned(),
-                severity: Severity::Error,
-                message: format!(
-                    "figure scene_width {sw} exceeds printable column ({} units)",
-                    measure / SUB_PER_SCENE
-                ),
-                span: Some(span),
-                fixes: Vec::new(),
-            });
-        }
-        let sh = match attrs.get("scene_height") {
-            Some(AttrValue::Int(n)) => (*n).clamp(40, 1200) as i32,
-            _ => 200,
-        };
-        return (
-            placed_w.min(measure),
-            sh.saturating_mul(SUB_PER_SCENE),
-            FigureFrame::None,
-            None,
-            None,
-        );
-    }
-    (
-        measure.min(pt_to_sub(420)),
-        pt_to_sub(128),
-        FigureFrame::Hairline,
-        None,
-        None,
-    )
 }
 
 fn measure_list(

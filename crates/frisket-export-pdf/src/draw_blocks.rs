@@ -218,6 +218,64 @@ pub(crate) fn draw_figure(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_figure_grid(
+    content: &mut Content,
+    x0: f32,
+    x1: f32,
+    bot_y: f32,
+    page_h: f32,
+    number: &str,
+    caption: &str,
+    items: &[frisket_model::layout::PlacedSubFigure],
+    kit: &KitSpec,
+    enc: &FontEncoder<'_>,
+    image_refs: &BTreeMap<String, (String, Ref)>,
+    drawings: &BTreeMap<String, TympanVector>,
+) {
+    for item in items {
+        draw_figure(
+            content,
+            page_h,
+            &item.label,
+            &item.src,
+            &item.caption,
+            item.img_rect,
+            item.frame,
+            kit,
+            enc,
+            image_refs,
+            drawings,
+        );
+    }
+    if !caption.is_empty() {
+        let cap_sz = sub_to_pt(kit.scale.caption_size_sub);
+        let muted = hex_rgb(&kit.palette.muted_hex);
+        let prefix = format!("{number}: ");
+        let pw = enc.measure_width_pt(PdfFontSlot::HeadingBold, cap_sz, &prefix);
+        let cw = enc.measure_width_pt(PdfFontSlot::BodyItalic, cap_sz, caption);
+        let cx = (x0 + ((x1 - x0) - (pw + cw)) * 0.5).max(x0);
+        draw_text(
+            content,
+            PdfFontSlot::HeadingBold,
+            cap_sz,
+            cx,
+            bot_y + 3.0,
+            muted,
+            &enc.encode(PdfFontSlot::HeadingBold, &prefix),
+        );
+        draw_text(
+            content,
+            PdfFontSlot::BodyItalic,
+            cap_sz,
+            cx + pw,
+            bot_y + 3.0,
+            muted,
+            &enc.encode(PdfFontSlot::BodyItalic, caption),
+        );
+    }
+}
+
 pub(crate) fn draw_list(
     content: &mut Content,
     x0: f32,

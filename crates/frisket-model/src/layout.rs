@@ -160,6 +160,16 @@ pub struct AssetMap {
     pub tympan_sources: BTreeMap<String, Vec<u8>>,
 }
 
+/// One subfigure cell placed inside a side-by-side `::: figure-grid` container.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct PlacedSubFigure {
+    pub label: String,
+    pub src: String,
+    pub caption: String,
+    pub img_rect: BoxRect,
+    pub frame: FigureFrame,
+}
+
 /// Kind of placed block on a page.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -208,6 +218,13 @@ pub enum PlacedKind {
         frame: FigureFrame,
         png_width_px: Option<u32>,
         png_height_px: Option<u32>,
+    },
+    FigureGrid {
+        id: Option<String>,
+        number: String,
+        caption: String,
+        gutter_sub: i32,
+        items: Vec<PlacedSubFigure>,
     },
     List {
         ordered: bool,

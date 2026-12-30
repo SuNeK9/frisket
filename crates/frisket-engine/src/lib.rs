@@ -93,7 +93,7 @@ and exports both native 16:9 vector PDFs and editable `.pptx` decks for Google S
 ## Canvas & Templates
 - `slide_aspect = \"16:9\"` (`720x405 pt` native Google Slides) or `\"widescreen\"` (`960x540 pt`)
 - `theme = \"light\"` (default) | `\"dark\"` (APCA-verified OKLab charcoal)
-- Templates: `title`, `section`, `statement`, `split`, `three-card`, `grid-2x2`, `table`, `figure`
+- Templates: `title`, `section`, `statement`, `split`, `three-card`, `grid-2x2`, `metrics`, `table`, `figure`
 ";
 
 pub(crate) fn layout_fonts_for(kit: &KitSpec) -> FontBundle<'static> {

@@ -84,11 +84,15 @@ fn collect_slide_element_chars(
             }
         }
         SlideElementKind::Card {
+            metric,
             title_lines,
             paragraphs,
             bullets,
             ..
         } => {
+            if let Some(m) = metric {
+                add_chars(out, PdfFontSlot::HeadingBold, m);
+            }
             for tl in title_lines {
                 add_chars(out, PdfFontSlot::HeadingBold, tl);
             }
@@ -178,6 +182,20 @@ fn collect_kind_chars(kind: &PlacedKind, out: &mut BTreeMap<PdfFontSlot, BTreeSe
             add_chars(out, PdfFontSlot::HeadingBold, number);
             add_chars(out, PdfFontSlot::BodyItalic, caption);
             add_chars(out, PdfFontSlot::Mono, src);
+        }
+        PlacedKind::FigureGrid {
+            number,
+            caption,
+            items,
+            ..
+        } => {
+            add_chars(out, PdfFontSlot::HeadingBold, number);
+            add_chars(out, PdfFontSlot::BodyItalic, caption);
+            for item in items {
+                add_chars(out, PdfFontSlot::HeadingBold, &item.label);
+                add_chars(out, PdfFontSlot::BodyItalic, &item.caption);
+                add_chars(out, PdfFontSlot::Mono, &item.src);
+            }
         }
         PlacedKind::List { items, .. } => {
             for it in items {

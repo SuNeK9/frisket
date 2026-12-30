@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use frisket_model::layout::{KitSpec, PlacedKind, PlacedLine};
+use frisket_model::layout::{KitSpec, PlacedKind, PlacedLine, PlacedSubFigure};
 
-use crate::pkg_xml::{hex6, sub_to_half_pt};
+use crate::pkg_xml::{escape_xml, hex6, sub_to_emu, sub_to_half_pt, sub_to_twip};
 use crate::runs::{RunProps, push_run, render_lines_docx};
 use crate::tables::{
     render_callout, render_code, render_figure, render_math, render_meta_table, render_table,
@@ -18,7 +18,8 @@ pub(crate) fn ends_with_table(kind: &PlacedKind) -> bool {
         PlacedKind::Code { .. }
         | PlacedKind::Math { .. }
         | PlacedKind::Callout { .. }
-        | PlacedKind::Table { .. } => true,
+        | PlacedKind::Table { .. }
+        | PlacedKind::FigureGrid { .. } => true,
         _ => false,
     }
 }
@@ -32,6 +33,7 @@ pub(crate) fn starts_with_table(kind: &PlacedKind) -> bool {
             | PlacedKind::Math { .. }
             | PlacedKind::Callout { .. }
             | PlacedKind::Table { .. }
+            | PlacedKind::FigureGrid { .. }
     )
 }
 
@@ -99,6 +101,12 @@ pub(crate) fn render_block_docx(
             next_docpr_id,
             out,
         ),
+        PlacedKind::FigureGrid {
+            number,
+            caption,
+            items,
+            ..
+        } => render_figure_grid(number, caption, items, kit, image_rids, next_docpr_id, out),
         PlacedKind::List { ordered, items } => render_list(*ordered, items, kit, out),
         PlacedKind::Divider => render_divider(kit, out),
     }
@@ -250,4 +258,138 @@ fn render_divider(kit: &KitSpec, out: &mut String) {
         "<w:p><w:pPr><w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"{rule}\"/></w:pBdr>\
          <w:spacing w:before=\"120\" w:after=\"180\"/></w:pPr></w:p>\n"
     ));
+}
+
+fn render_figure_grid(
+    number: &str,
+    caption: &str,
+    items: &[PlacedSubFigure],
+    kit: &KitSpec,
+    image_rids: &BTreeMap<String, String>,
+    next_docpr_id: &mut u32,
+    out: &mut String,
+) {
+    if items.is_empty() {
+        return;
+    }
+    let content_twips = sub_to_twip(kit.page.width_sub - 2 * kit.page.margin_x_sub).max(4000);
+    let col_twips = content_twips / (items.len() as i32);
+    let col_pct = 5000 / (items.len() as i32);
+    out.push_str(
+        "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/>\
+         <w:tblBorders><w:top w:val=\"none\"/><w:bottom w:val=\"none\"/><w:left w:val=\"none\"/><w:right w:val=\"none\"/><w:insideH w:val=\"none\"/><w:insideV w:val=\"none\"/></w:tblBorders>\
+         <w:tblCellMar><w:top w:w=\"80\" w:type=\"dxa\"/><w:bottom w:w=\"80\" w:type=\"dxa\"/><w:left w:w=\"140\" w:type=\"dxa\"/><w:right w:w=\"140\" w:type=\"dxa\"/></w:tblCellMar>\
+         </w:tblPr><w:tblGrid>",
+    );
+    for _ in items {
+        out.push_str(&format!("<w:gridCol w:w=\"{col_twips}\"/>"));
+    }
+    out.push_str("</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>");
+    for item in items {
+        out.push_str(&format!(
+            "<w:tc><w:tcPr><w:tcW w:w=\"{col_pct}\" w:type=\"pct\"/><w:vAlign w:val=\"center\"/></w:tcPr>\
+             <w:p><w:pPr><w:jc w:val=\"center\"/><w:spacing w:before=\"40\" w:after=\"60\"/></w:pPr>"
+        ));
+        if let Some(rid) = image_rids.get(&item.src) {
+            let cx = sub_to_emu((item.img_rect.x1 - item.img_rect.x0).max(4));
+            let cy = sub_to_emu((item.img_rect.y1 - item.img_rect.y0).max(4));
+            let docpr_id = *next_docpr_id;
+            *next_docpr_id = next_docpr_id.saturating_add(1);
+            let alt = escape_xml(if item.caption.is_empty() {
+                &item.src
+            } else {
+                &item.caption
+            });
+            out.push_str(&format!(
+                "<w:r><w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\">\
+                 <wp:extent cx=\"{cx}\" cy=\"{cy}\"/>\
+                 <wp:docPr id=\"{docpr_id}\" name=\"SubFig{docpr_id}\" descr=\"{alt}\"/>\
+                 <a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">\
+                 <pic:pic><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"{alt}\"/><pic:cNvPicPr/></pic:nvPicPr>\
+                 <pic:blipFill><a:blip r:embed=\"{rid}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>\
+                 <pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm>\
+                 <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>\
+                 </wp:inline></w:drawing></w:r>"
+            ));
+        } else {
+            push_run(
+                out,
+                &RunProps {
+                    font: &kit.fonts.mono,
+                    size_half_pt: 17,
+                    color_hex: &kit.palette.muted_hex,
+                    bold: false,
+                    italic: false,
+                    underline: false,
+                    fill_hex: Some(&kit.palette.surface_hex),
+                },
+                &format!("[Figure: {}]", item.src),
+            );
+        }
+        out.push_str(
+            "</w:p><w:p><w:pPr><w:jc w:val=\"center\"/><w:spacing w:before=\"0\" w:after=\"40\"/></w:pPr>",
+        );
+        push_run(
+            out,
+            &RunProps {
+                font: &kit.fonts.heading,
+                size_half_pt: 17,
+                color_hex: &kit.palette.muted_hex,
+                bold: true,
+                italic: false,
+                underline: false,
+                fill_hex: None,
+            },
+            &format!("{}\u{00A0}", item.label),
+        );
+        if !item.caption.is_empty() {
+            push_run(
+                out,
+                &RunProps {
+                    font: &kit.fonts.heading,
+                    size_half_pt: 17,
+                    color_hex: &kit.palette.muted_hex,
+                    bold: false,
+                    italic: true,
+                    underline: false,
+                    fill_hex: None,
+                },
+                &item.caption,
+            );
+        }
+        out.push_str("</w:p></w:tc>");
+    }
+    out.push_str("</w:tr></w:tbl>\n");
+    if !caption.is_empty() {
+        out.push_str(
+            "<w:p><w:pPr><w:jc w:val=\"center\"/><w:spacing w:before=\"40\" w:after=\"220\"/></w:pPr>",
+        );
+        push_run(
+            out,
+            &RunProps {
+                font: &kit.fonts.heading,
+                size_half_pt: 18,
+                color_hex: &kit.palette.muted_hex,
+                bold: true,
+                italic: false,
+                underline: false,
+                fill_hex: None,
+            },
+            &format!("{number}:\u{00A0}"),
+        );
+        push_run(
+            out,
+            &RunProps {
+                font: &kit.fonts.heading,
+                size_half_pt: 18,
+                color_hex: &kit.palette.muted_hex,
+                bold: false,
+                italic: true,
+                underline: false,
+                fill_hex: None,
+            },
+            caption,
+        );
+        out.push_str("</w:p>\n");
+    }
 }

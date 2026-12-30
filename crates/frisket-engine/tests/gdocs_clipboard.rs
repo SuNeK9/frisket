@@ -267,3 +267,74 @@ let q = Queue::new();
     assert!(doc_xml.contains("w:fill=\"F1ECFC\""));
     assert!(doc_xml.contains("w:fill=\"E6F6F2\""));
 }
+
+#[test]
+fn figure_grid_and_metrics_slide_compile_deterministically_across_all_backends() {
+    let doc_src = r#"+++
+title = "Figure Grid Verification"
+kit = "executive"
+page = "pageless"
+kind = "rfc"
++++
+
+# Comparison
+
+::: figure-grid comp { caption = "Side-by-side latency comparison" }
+::: figure a { src = "a.png", caption = "Before migration" }
+::: figure b { src = "b.png", caption = "After migration" }
+:::
+"#;
+    let (pdf, r_pdf) = frisket_engine::render_source_pdf_with_assets(doc_src, &AssetMap::default());
+    let (docx, r_docx) = render_source_docx_with_assets(doc_src, &AssetMap::default());
+    let (html, r_html) = render_source_html_with_assets(doc_src, &AssetMap::default());
+    assert!(r_pdf.ok && r_docx.ok && r_html.ok);
+    assert!(pdf.expect("pdf").starts_with(b"%PDF-1.7"));
+    let docx_xml = inflate_zip_entry(&docx.expect("docx"), "word/document.xml").expect("xml");
+    assert!(docx_xml.contains("(a)") && docx_xml.contains("(b)"));
+    assert!(docx_xml.contains("Side-by-side latency comparison"));
+    let html = html.expect("html");
+    assert!(html.contains("(a)") && html.contains("(b)"));
+
+    let deck_src = r#"+++
+title = "Executive KPI Deck"
+kit = "executive"
+kind = "deck"
+theme = "light"
+slide_size = "gslides"
++++
+
+::: slide kpis { template = metrics, title = "Quarterly Impact" }
+::: card-grid
+::: card { role = blue, metric = "280 ms", title = "p99 Settlement" }
+Down from 3.9 s polling baseline.
+:::
+
+::: card { role = jade, metric = "14x", title = "Throughput Gain" }
+Sustained across peak settlement bursts.
+:::
+
+::: card { role = iris, metric = "0", title = "Lost Comments" }
+Every reviewer anchor verified in Lean 4.
+:::
+:::
+:::
+"#;
+    let (pptx, r_pptx) =
+        frisket_engine::render_deck_pptx_with_assets(deck_src, &AssetMap::default());
+    let (dpdf, r_dpdf) =
+        frisket_engine::render_deck_pdf_with_assets(deck_src, &AssetMap::default());
+    let (dhtml, r_dhtml) =
+        frisket_engine::render_deck_html_with_assets(deck_src, &AssetMap::default());
+    assert!(r_pptx.ok && r_dpdf.ok && r_dhtml.ok);
+    assert!(dpdf.expect("deck pdf").starts_with(b"%PDF-1.7"));
+    let slide1 =
+        inflate_zip_entry(&pptx.expect("pptx"), "ppt/slides/slide1.xml").expect("slide1.xml");
+    assert!(slide1.contains("280"), "missing 280 in: {slide1}");
+    assert!(slide1.contains("14"), "missing 14 in: {slide1}");
+    assert!(
+        slide1.contains("Lost Comments"),
+        "missing Lost Comments in: {slide1}"
+    );
+    let dhtml = dhtml.expect("deck html");
+    assert!(dhtml.contains("280") && dhtml.contains("font-size:38px"));
+}

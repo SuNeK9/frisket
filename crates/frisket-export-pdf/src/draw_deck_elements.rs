@@ -66,6 +66,7 @@ pub(crate) fn draw_slide_element(
         ),
         SlideElementKind::Card {
             role,
+            metric,
             title_lines,
             body_size_sub,
             paragraphs,
@@ -78,6 +79,7 @@ pub(crate) fn draw_slide_element(
             w,
             h,
             role,
+            metric.as_deref(),
             title_lines,
             sub_to_pt(*body_size_sub),
             paragraphs,
@@ -236,6 +238,7 @@ fn draw_card_element(
     w: f32,
     h: f32,
     role: &str,
+    metric: Option<&str>,
     title_lines: &[String],
     sz: f32,
     paragraphs: &[Vec<frisket_model::layout::PlacedLine>],
@@ -271,7 +274,22 @@ fn draw_card_element(
     content.fill_nonzero();
 
     let title_sz = sub_to_pt(kit.scale.h3_size_sub);
-    let mut y = top_y - 22.0 - title_sz * 0.7;
+    let mut y = top_y - 22.0;
+    if let Some(m) = metric {
+        let m_sz = (title_sz * 2.25).min(34.0);
+        y -= m_sz * 0.85;
+        draw_text(
+            content,
+            PdfFontSlot::HeadingBold,
+            m_sz,
+            x0 + 14.0,
+            y,
+            txt,
+            &enc.encode(PdfFontSlot::HeadingBold, m),
+        );
+        y -= 10.0;
+    }
+    y -= title_sz * 0.75;
     for tl in title_lines {
         draw_text(
             content,

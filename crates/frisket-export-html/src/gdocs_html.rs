@@ -6,7 +6,7 @@ use frisket_kernel::SUB_PER_PT;
 use frisket_model::ast::TableAlign;
 use frisket_model::layout::{AssetMap, KitSpec, PlacedKind, PlacedLine, PlacedRow};
 
-use crate::base64::render_figure_html;
+use crate::base64::{render_figure_grid_html, render_figure_html};
 use crate::gdocs_runs::{
     body_font, escape_html, heading_font, mono_font, render_lines_html, status_pill_colors,
 };
@@ -78,6 +78,12 @@ pub(crate) fn render_block_html(
             frame,
             ..
         } => render_figure_html(number, src, caption, *img_rect, *frame, kit, assets, out),
+        PlacedKind::FigureGrid {
+            number,
+            caption,
+            items,
+            ..
+        } => render_figure_grid_html(number, caption, items, kit, assets, out),
         PlacedKind::List { ordered, items } => render_list_html(*ordered, items, kit, out),
         PlacedKind::Divider => {
             out.push_str(&format!(

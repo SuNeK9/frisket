@@ -355,4 +355,64 @@ theorem ooxml_twip_ok_spec (sub twip : I64) :
       rw [← prod_post, abs_of_neg (by scalar_tac)]; ring
     rw [h1]; scalar_tac
 
+theorem figure_grid_fit_ok_spec (count cell_w gutter measure : I64) :
+    typeset.figure_grid_fit_ok count cell_w gutter measure ⦃ b =>
+      (b = true ↔ 2 ≤ count.val ∧ count.val ≤ 4 ∧
+        0 < cell_w.val ∧ cell_w.val ≤ 536870912 ∧
+        0 ≤ gutter.val ∧ gutter.val ≤ 536870912 ∧
+        0 < measure.val ∧ measure.val ≤ 536870912 ∧
+        count.val * cell_w.val + (count.val - 1) * gutter.val ≤ measure.val) ⦄ := by
+  unfold typeset.figure_grid_fit_ok typeset.MAX_PLACED_I64
+  step*
+  · have : (0 : Int) ≤ count.val * cell_w.val := by
+      have : (0 : Int) ≤ count.val := by scalar_tac
+      have : (0 : Int) ≤ cell_w.val := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have : count.val * cell_w.val ≤ 4 * 536870912 := by
+      have : (0 : Int) ≤ count.val := by scalar_tac
+      have : count.val ≤ 4 := by scalar_tac
+      have : (0 : Int) ≤ cell_w.val := by scalar_tac
+      have : cell_w.val ≤ 536870912 := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have : (0 : Int) ≤ (count.val - 1) * gutter.val := by
+      have : (0 : Int) ≤ count.val - 1 := by scalar_tac
+      have : (0 : Int) ≤ gutter.val := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have : (count.val - 1) * gutter.val ≤ 3 * 536870912 := by
+      have : (0 : Int) ≤ count.val - 1 := by scalar_tac
+      have : count.val - 1 ≤ 3 := by scalar_tac
+      have : (0 : Int) ≤ gutter.val := by scalar_tac
+      have : gutter.val ≤ 536870912 := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have h1 : (0 : Int) ≤ total_cells.val := by
+      rw [total_cells_post]
+      have : (0 : Int) ≤ count.val := by scalar_tac
+      have : (0 : Int) ≤ cell_w.val := by scalar_tac
+      nlinarith
+    have h2 : (0 : Int) ≤ total_gutters.val := by
+      rw [total_gutters_post, i_post]
+      have : (0 : Int) ≤ count.val - 1 := by scalar_tac
+      have : (0 : Int) ≤ gutter.val := by scalar_tac
+      nlinarith
+    scalar_tac
+  · have h1 : total_cells.val ≤ 4 * 536870912 := by
+      rw [total_cells_post]
+      have : (0 : Int) ≤ count.val := by scalar_tac
+      have : count.val ≤ 4 := by scalar_tac
+      have : (0 : Int) ≤ cell_w.val := by scalar_tac
+      have : cell_w.val ≤ 536870912 := by scalar_tac
+      nlinarith
+    have h2 : total_gutters.val ≤ 3 * 536870912 := by
+      rw [total_gutters_post, i_post]
+      have : (0 : Int) ≤ count.val - 1 := by scalar_tac
+      have : count.val - 1 ≤ 3 := by scalar_tac
+      have : (0 : Int) ≤ gutter.val := by scalar_tac
+      have : gutter.val ≤ 536870912 := by scalar_tac
+      nlinarith
+    scalar_tac
+
 end Frisket.Kernel

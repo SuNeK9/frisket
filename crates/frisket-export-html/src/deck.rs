@@ -76,6 +76,7 @@ pub fn render_deck_html(deck: &PlacedDeck, assets: &AssetMap) -> String {
         let cols = match slide.template {
             SlideTemplate::ThreeCard => 3,
             SlideTemplate::Grid2x2 | SlideTemplate::Split => 2,
+            SlideTemplate::Metrics => slide.elements.len().clamp(2, 4),
             _ => 1,
         };
         out.push_str(&format!(
@@ -130,11 +131,20 @@ fn render_el_html(
         ),
         SlideElementKind::Card {
             role,
+            metric,
             title_lines,
             paragraphs,
             bullets,
             ..
-        } => render_card_html(role, title_lines, paragraphs, bullets, kit, out),
+        } => render_card_html(
+            role,
+            metric.as_deref(),
+            title_lines,
+            paragraphs,
+            bullets,
+            kit,
+            out,
+        ),
         SlideElementKind::TextSlot {
             paragraphs,
             bullets,
@@ -190,6 +200,7 @@ fn render_hero_html(
 
 fn render_card_html(
     role: &str,
+    metric: Option<&str>,
     title_lines: &[String],
     paragraphs: &[Vec<PlacedLine>],
     bullets: &[Vec<PlacedLine>],
@@ -212,7 +223,16 @@ fn render_card_html(
             kit.palette.ink_hex.as_str(),
         ));
     out.push_str(&format!(
-        "<div class=\"card\" style=\"border:1px solid {border};\"><div class=\"pill\" style=\"background:{solid};\"></div><h3 style=\"margin:0 0 10px 0;font-family:{hf};color:{txt};font-size:16px;font-weight:700;\">{}</h3>",
+        "<div class=\"card\" style=\"border:1px solid {border};\"><div class=\"pill\" style=\"background:{solid};\"></div>"
+    ));
+    if let Some(m) = metric {
+        out.push_str(&format!(
+            "<div style=\"font-family:{hf};color:{txt};font-size:38px;font-weight:700;line-height:1.08;letter-spacing:-0.03em;margin:0 0 8px 0;\">{}</div>",
+            esc(m)
+        ));
+    }
+    out.push_str(&format!(
+        "<h3 style=\"margin:0 0 10px 0;font-family:{hf};color:{txt};font-size:16px;font-weight:700;\">{}</h3>",
         esc(&title_lines.join(" "))
     ));
     for p in paragraphs {

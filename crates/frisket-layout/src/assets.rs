@@ -1,10 +1,16 @@
 //! Raster PNG asset inspection: dimensions, perimeter-luminance hairline detection, and DPI check.
 
-use frisket_kernel::SUB_PER_SCENE;
-use frisket_kernel::typeset::{dpi_ok, figure_aspect_ok, figure_no_upscale_ok, figure_slot_fit_ok};
+use frisket_kernel::typeset::{
+    Rect, dpi_ok, figure_aspect_ok, figure_grid_fit_ok, figure_no_upscale_ok, figure_parity_ok,
+    figure_slot_fit_ok,
+};
+use frisket_kernel::{SUB_PER_SCENE, pt_to_sub};
+use frisket_model::ast::{AttrValue, Block, BlockKind, LeafKind};
 use frisket_model::diag::{Diagnostic, Severity};
-use frisket_model::layout::FigureFrame;
-use frisket_model::span::Span;
+use frisket_model::layout::{AssetMap, FigureFrame, PlacedKind, PlacedSubFigure};
+use frisket_model::span::{BoxRect, Span};
+
+use crate::microtype::typeset_prose;
 
 /// Decoded PNG asset metrics.
 #[derive(Clone, Copy, Debug)]
@@ -192,4 +198,245 @@ fn srgb_lin(v: u8) -> f64 {
 
 fn pixel_luminance(r: u8, g: u8, b: u8) -> f64 {
     0.2126 * srgb_lin(r) + 0.7152 * srgb_lin(g) + 0.0722 * srgb_lin(b)
+}
+
+/// Lay out a side-by-side `::: figure-grid` container with `14pt` gutter, certified by
+/// `frisket-kernel::typeset::figure_grid_fit_ok` and `figure_slot_fit_ok`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn layout_figure_grid(
+    id: Option<&str>,
+    fig_n: u32,
+    attrs: &std::collections::BTreeMap<String, AttrValue>,
+    children: &[Block],
+    bounds: Rect,
+    assets: &AssetMap,
+    span: Span,
+    diags: &mut Vec<Diagnostic>,
+) -> (i32, PlacedKind) {
+    let measure = bounds.x1.saturating_sub(bounds.x0);
+    let gutter = pt_to_sub(14);
+    let caption = match attrs.get("caption") {
+        Some(AttrValue::Str(s)) => typeset_prose(s),
+        _ => String::new(),
+    };
+
+    let figs: Vec<(&std::collections::BTreeMap<String, AttrValue>, Span)> = children
+        .iter()
+        .filter_map(|c| match &c.kind {
+            BlockKind::Leaf {
+                kind: LeafKind::Figure | LeafKind::Asset,
+                attrs,
+                ..
+            } => Some((attrs, c.span)),
+            _ => None,
+        })
+        .collect();
+
+    let count = figs.len().clamp(1, 4);
+    let cell_w = if count >= 2 {
+        (measure.saturating_sub(gutter.saturating_mul((count - 1) as i32)) / (count as i32))
+            .max(pt_to_sub(80))
+    } else {
+        measure
+    };
+    if count >= 2
+        && !figure_grid_fit_ok(
+            count as i64,
+            i64::from(cell_w),
+            i64::from(gutter),
+            i64::from(measure),
+        )
+    {
+        diags.push(Diagnostic {
+            code: "F003".to_owned(),
+            severity: Severity::Error,
+            message: "figure-grid cells exceed printable column width".to_owned(),
+            span: Some(span),
+            fixes: Vec::new(),
+        });
+    }
+
+    let mut max_img_h = 0i32;
+    let mut raw_items = Vec::with_capacity(figs.len());
+    for (idx, (fattrs, fspan)) in figs.iter().take(4).enumerate() {
+        let src = match fattrs.get("src") {
+            Some(AttrValue::Str(s)) => s.clone(),
+            _ => String::new(),
+        };
+        let sub_cap = match fattrs.get("caption") {
+            Some(AttrValue::Str(s)) => typeset_prose(s),
+            _ => String::new(),
+        };
+        let scale = match fattrs.get("scale") {
+            Some(AttrValue::Int(n)) => (*n).clamp(1, 4) as i32,
+            _ if assets.tympan_sources.contains_key(&src) => 3,
+            _ => 2,
+        };
+        let req_frame = match fattrs.get("frame") {
+            Some(AttrValue::Str(s) | AttrValue::Ident(s)) => Some(s.as_str()),
+            _ => None,
+        };
+        let (img_w, img_h, frame) = if let Some(png_bytes) = assets.pngs.get(&src)
+            && let Some(m) = inspect_png(png_bytes)
+        {
+            place_png_in_slot(
+                m,
+                scale,
+                req_frame,
+                cell_w,
+                pt_to_sub(240),
+                Some(*fspan),
+                diags,
+            )
+        } else {
+            (cell_w, pt_to_sub(110), FigureFrame::None)
+        };
+        max_img_h = max_img_h.max(img_h);
+        let letter = char::from(b'a' + (idx as u8).min(3));
+        raw_items.push((format!("({letter})"), src, sub_cap, img_w, img_h, frame));
+    }
+
+    let mut items = Vec::with_capacity(raw_items.len());
+    for (idx, (label, src, sub_cap, img_w, img_h, frame)) in raw_items.into_iter().enumerate() {
+        let cell_x0 = bounds
+            .x0
+            .saturating_add((idx as i32).saturating_mul(cell_w.saturating_add(gutter)));
+        let img_x0 = cell_x0.saturating_add((cell_w.saturating_sub(img_w)) / 2);
+        let img_y0 = (max_img_h.saturating_sub(img_h)) / 2;
+        items.push(PlacedSubFigure {
+            label,
+            src,
+            caption: sub_cap,
+            img_rect: BoxRect {
+                x0: img_x0,
+                y0: img_y0,
+                x1: img_x0.saturating_add(img_w),
+                y1: img_y0.saturating_add(img_h),
+            },
+            frame,
+        });
+    }
+
+    let sub_cap_h = pt_to_sub(18);
+    let main_cap_h = if caption.is_empty() { 0 } else { pt_to_sub(18) };
+    let total_h = max_img_h
+        .saturating_add(sub_cap_h)
+        .saturating_add(main_cap_h);
+    let kind = PlacedKind::FigureGrid {
+        id: id.map(ToOwned::to_owned),
+        number: format!("Figure\u{00A0}{fig_n}"),
+        caption,
+        gutter_sub: gutter,
+        items,
+    };
+    (total_h, kind)
+}
+
+/// Lay out a single `::: figure` / `::: asset` block with kernel-certified parity and DPI checks.
+pub(crate) fn layout_figure_block(
+    id: Option<&str>,
+    fig_n: u32,
+    attrs: &std::collections::BTreeMap<String, AttrValue>,
+    bounds: Rect,
+    assets: &AssetMap,
+    span: Span,
+    diags: &mut Vec<Diagnostic>,
+) -> (i32, PlacedKind) {
+    let measure = bounds.x1.saturating_sub(bounds.x0);
+    let src = match attrs.get("src") {
+        Some(AttrValue::Str(s)) => s.clone(),
+        _ => String::new(),
+    };
+    let caption = match attrs.get("caption") {
+        Some(AttrValue::Str(s)) => typeset_prose(s),
+        _ => String::new(),
+    };
+    let scale = match attrs.get("scale") {
+        Some(AttrValue::Int(n)) => (*n).clamp(1, 4) as i32,
+        _ if assets.tympan_sources.contains_key(&src) => 3,
+        _ => 2,
+    };
+    let req_frame = match attrs.get("frame") {
+        Some(AttrValue::Str(s) | AttrValue::Ident(s)) => Some(s.as_str()),
+        _ => None,
+    };
+
+    let (img_w, img_h, frame, px_w, px_h) =
+        resolve_figure_box(&src, attrs, scale, req_frame, measure, assets, span, diags);
+    let img_x0 = bounds
+        .x0
+        .saturating_add((measure.saturating_sub(img_w)) / 2);
+    let caption_h = if caption.is_empty() { 0 } else { pt_to_sub(20) };
+    let img_rect = BoxRect {
+        x0: img_x0,
+        y0: 0,
+        x1: img_x0.saturating_add(img_w),
+        y1: img_h,
+    };
+    (
+        img_h.saturating_add(caption_h),
+        PlacedKind::Figure {
+            id: id.map(ToOwned::to_owned),
+            number: format!("Figure\u{00A0}{fig_n}"),
+            src,
+            caption,
+            img_rect,
+            frame,
+            png_width_px: px_w,
+            png_height_px: px_h,
+        },
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_figure_box(
+    src: &str,
+    attrs: &std::collections::BTreeMap<String, AttrValue>,
+    scale: i32,
+    req_frame: Option<&str>,
+    measure: i32,
+    assets: &AssetMap,
+    span: Span,
+    diags: &mut Vec<Diagnostic>,
+) -> (i32, i32, FigureFrame, Option<u32>, Option<u32>) {
+    if let Some(png_bytes) = assets.pngs.get(src)
+        && let Some(m) = inspect_png(png_bytes)
+    {
+        let (w, h, fr) = place_png_asset(m, scale, req_frame, measure, Some(span), diags);
+        return (w, h, fr, Some(m.width_px), Some(m.height_px));
+    }
+    if let Some(AttrValue::Int(scene_w)) = attrs.get("scene_width") {
+        let sw = (*scene_w).clamp(1, 2000) as i32;
+        let placed_w = sw.saturating_mul(SUB_PER_SCENE);
+        if !figure_parity_ok(sw, placed_w) || placed_w > measure {
+            diags.push(Diagnostic {
+                code: "F003".to_owned(),
+                severity: Severity::Error,
+                message: format!(
+                    "figure scene_width {sw} exceeds printable column ({} units)",
+                    measure / SUB_PER_SCENE
+                ),
+                span: Some(span),
+                fixes: Vec::new(),
+            });
+        }
+        let sh = match attrs.get("scene_height") {
+            Some(AttrValue::Int(n)) => (*n).clamp(40, 1200) as i32,
+            _ => 200,
+        };
+        return (
+            placed_w.min(measure),
+            sh.saturating_mul(SUB_PER_SCENE),
+            FigureFrame::None,
+            None,
+            None,
+        );
+    }
+    (
+        measure.min(pt_to_sub(420)),
+        pt_to_sub(128),
+        FigureFrame::Hairline,
+        None,
+        None,
+    )
 }

@@ -241,11 +241,11 @@ fn layout_single_slide(
                 &mut elements,
             );
         }
-        SlideTemplate::ThreeCard | SlideTemplate::Grid2x2 => {
-            let cols = if template == SlideTemplate::ThreeCard {
-                3
-            } else {
-                2
+        SlideTemplate::ThreeCard | SlideTemplate::Grid2x2 | SlideTemplate::Metrics => {
+            let cols = match template {
+                SlideTemplate::ThreeCard => 3,
+                SlideTemplate::Grid2x2 => 2,
+                _ => 0,
             };
             place_card_grid(
                 &id,
@@ -411,11 +411,15 @@ fn count_slide_words(
                 ..
             } => n += count_line_groups(paragraphs) + count_line_groups(bullets),
             SlideElementKind::Card {
+                metric,
                 title_lines: ct,
                 paragraphs,
                 bullets,
                 ..
             } => {
+                if let Some(m) = metric {
+                    n += m.split_whitespace().count();
+                }
                 n += ct
                     .iter()
                     .map(|l| l.split_whitespace().count())
