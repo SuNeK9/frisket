@@ -17,9 +17,9 @@ typed `::: kind` blocks + embedded Tympan figures and raster assets), and compil
 1. **Native checked PDF (Docs & 16:9 Slide Decks)** — in-process vector Tympan figures,
    deterministic Knuth–Plass line breaking, balanced ragged-right headings, penalty pagination,
    2-column academic flow with numbered math (`$$ {#eq:id}`), bibliography (`@cite:key`), optical
-   hanging punctuation, 8 Swiss 16:9 slide templates, and a Lean-4 proof of zero overfull lines,
-   exact figure scaling/aspect/grid parity, and `2:3` optical vertical slack (`32/32` Lean 4
-   kernel claims proved, `0` panics, `0` unsafe).
+   hanging punctuation, 9 Swiss 16:9 slide templates (including KPI `metrics`), and a Lean-4 proof
+   of zero overfull lines, exact figure scaling/aspect/grid parity, and `2:3` optical vertical
+   slack (`38/38` Lean 4 kernel claims proved, `0` panics, `0` unsafe).
 2. **Pure-Rust `.docx` Documents & `.pptx` Slide Decks** — deterministic ZIP + OOXML WordprocessingML
    & DrawingML in exact `sub / 4` EMUs and `sub / 2540` twips, explicit `<w:rFonts>` on every run
    (`Plus Jakarta Sans`, `Inter`, `Source Serif 4`, `JetBrains Mono` — zero `Arial` fallback in
@@ -64,23 +64,28 @@ frisket (CLI) ─▶ frisket-engine ─▶ frisket-source ───────�
 All 13 library crates are pure (`effects = []` in `tauten.v2.toml`), offline (`deny.toml`),
 panic-free (`deny_panics = true`, zero ratchet debt), and never depend on sibling stage crates
 (`scripts/check_star.py`). `frisket-kernel` is `no_std`, integer-only, and dependency-free Rust
-translated to Lean 4 via Charon + Aeneas (`32/32` claims proved, `3` Alloy + `3` TLA+ bounded
+translated to Lean 4 via Charon + Aeneas (`38/38` claims proved, `3` Alloy + `3` TLA+ bounded
 models calibrated).
 
 ## Design
 
-See [docs/rfcs/README.md](docs/rfcs/README.md) for all nine accepted RFCs (`implementation: complete`),
+See [docs/rfcs/README.md](docs/rfcs/README.md) for all ten accepted RFCs (`implementation: complete`),
 [docs/spec/grammar.ebnf](docs/spec/grammar.ebnf) for the formal LL(2) EBNF grammar, and
 [docs/spec/kernel.md](docs/spec/kernel.md) for the proved / model-checked / tested / trusted
 statement of record.
 
-## Install & Gate
+## Install, Quickstart & Gate
 
 Static Linux x86_64 musl binary (SHA-256 verified, zero runtime dependencies):
 
 ```console
 $ curl -fsSL https://tympan-dev.github.io/install-frisket.sh | sh
-$ frisket mcp          # stateless stdio JSON-RPC 2.0 MCP server for agents
+$ frisket guide                                       # Strict Semantic Markdown manual (docs)
+$ frisket guide slides                                # 16:9 slide deck manual
+$ frisket render doc.md -o out.pdf                    # or .docx, .pptx, .html, .typ, .gdoc.json
+$ frisket apps-script docs --mode standalone -o ./gas # @OnlyCurrentDoc sidebar (baseline.json export + patch apply)
+$ frisket reconcile doc.md --snapshot baseline.json -o patch.json
+$ frisket mcp                                         # stateless stdio JSON-RPC 2.0 MCP server for agents
 ```
 
 Build & verify from source (Linux x86_64, Rust 1.98.0):

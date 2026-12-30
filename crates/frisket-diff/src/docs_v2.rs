@@ -1,21 +1,24 @@
-//! Structural Google Docs v2 reconciler (`#32`): multi-tab selection (`C006`), suggesting-mode
-//! refusal (`C003`), exact server Kix UTF-16 sub-paragraph/per-cell Myers diff, full-mask styling,
-//! SHA-256 image deduplication, and Build-from-Empty fallback when the live tab is blank.
-
-use std::collections::BTreeMap;
+//! Structural Google Docs v2 reconciler (`#32`, `#36`): multi-tab selection (`C006`),
+//! suggesting-mode refusal (`C003`), named-style paragraph & typed-table alignment, exact server
+//! Kix UTF-16 sub-paragraph/per-cell Myers diff, full-mask styling, SHA-256 image deduplication,
+//! and Build-from-Empty fallback when the live tab is blank.
 
 use frisket_kernel::patch::{
     comment_anchor_survives, descending_hunks_disjoint, protected_boundary_safe,
     styled_span_in_insert_ok,
 };
 use frisket_model::diag::{Diagnostic, Severity};
-use frisket_model::layout::{AssetMap, KitSpec, PlacedDoc, PlacedKind};
+use frisket_model::layout::{AssetMap, PlacedDoc};
 use frisket_model::patch::{
     DocTextOp, DocTextStyle, LiveDocBlock, LiveSnapshot, PATCH_SCHEMA_V2, PatchBundle,
 };
 
 use crate::docs_empty::build_empty_doc_bundle;
-use crate::docs_styles::{body_text_style, flatten_lines_with_runs};
+use crate::docs_styles::body_text_style;
+use crate::docs_v2_align::{
+    align_paragraphs, align_tables, collect_target_paragraphs, collect_target_tables,
+    extract_live_paragraphs, extract_live_tables,
+};
 use crate::docs_v2_images::diff_images;
 use crate::myers::{Utf16Hunk, diff_segment_utf16, utf16_len};
 
@@ -59,37 +62,21 @@ pub fn diff_doc_v2(
     let kit = &target.kit;
     let base_style = body_text_style(kit);
 
-    // 1. Collect target prose paragraphs & tables and align against live blocks in order.
+    // 1. Align prose & heading paragraphs by `named_style` anchors (immune to eyebrow/caption shifts).
     let target_paras = collect_target_paragraphs(target, kit);
-    let live_paras: Vec<(u32, u32, &str)> = live
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            LiveDocBlock::Paragraph {
-                start_index,
-                end_index,
-                text,
-                inline_images,
-                ..
-            } if inline_images.is_empty() && !text.trim().is_empty() => {
-                Some((*start_index, *end_index, text.as_str()))
-            }
-            _ => None,
-        })
-        .collect();
-
-    for ((start, end, old_raw), (new_txt, style)) in live_paras.iter().zip(target_paras.iter()) {
-        let old_trimmed = old_raw.trim_end_matches('\n');
-        let cell_boundary = end.saturating_sub(1);
-        for hunk in diff_segment_utf16(*start, old_trimmed, new_txt) {
+    let live_paras = extract_live_paragraphs(&live.blocks);
+    for (lp, tp) in align_paragraphs(&live_paras, &target_paras) {
+        let old_trimmed = lp.text.trim_end_matches('\n');
+        let boundary = lp.end_index.saturating_sub(1);
+        for hunk in diff_segment_utf16(lp.start_index, old_trimmed, &tp.text) {
             if hunk.end > hunk.start
-                && !protected_boundary_safe(hunk.start, hunk.end, cell_boundary, doc_len)
+                && !protected_boundary_safe(hunk.start, hunk.end, boundary, doc_len)
             {
                 diags.push(Diagnostic {
                     code: "C003".to_owned(),
                     severity: Severity::Error,
                     message: format!(
-                        "delete [{}, {}) would touch paragraph boundary {cell_boundary}",
+                        "delete [{}, {}) would touch paragraph boundary {boundary}",
                         hunk.start, hunk.end
                     ),
                     span: None,
@@ -97,25 +84,18 @@ pub fn diff_doc_v2(
                 });
                 continue;
             }
-            check_comment_safety(live, &hunk, new_txt, &mut diags);
-            hunks.push((hunk, style.clone()));
+            check_comment_safety(live, &hunk, &tp.text, &mut diags);
+            hunks.push((hunk, tp.style.clone()));
         }
     }
 
-    // 2. Per-cell Myers diff for matched tables (exact server cell start_index / end_index).
+    // 2. Align all table-backed blocks (`[meta]`, callout, code, math, pipe table, figure-grid) by
+    //    compatible `(rows, cols)` in document order and Myers-diff cell text.
     let target_tables = collect_target_tables(target, kit);
-    let live_tables: Vec<&[frisket_model::patch::LiveTableCell]> = live
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            LiveDocBlock::Table { cells, .. } => Some(cells.as_slice()),
-            _ => None,
-        })
-        .collect();
-
-    for (live_cells, tgt_cells) in live_tables.iter().zip(target_tables.iter()) {
-        for lc in *live_cells {
-            let Some(new_txt) = tgt_cells.get(&(lc.row, lc.col)) else {
+    let live_tables = extract_live_tables(&live.blocks);
+    for (lt, tt) in align_tables(&live_tables, &target_tables) {
+        for lc in lt.cells {
+            let Some(new_txt) = tt.cells.get(&(lc.row, lc.col)) else {
                 continue;
             };
             let para_start = lc
@@ -138,6 +118,31 @@ pub fn diff_doc_v2(
     }
 
     // Sort all hunks strictly descending and certify pairwise disjointness via Lean-proved kernel.
+    let text_ops = lower_sorted_hunks(hunks, doc_len, &mut diags);
+
+    // 3. Content-addressed Phase 2 image diff (elide unchanged 3x PNGs by SHA-256).
+    let (image_ops, blobs) = diff_images(live, target, assets, &mut diags);
+
+    let bundle = PatchBundle {
+        schema: PATCH_SCHEMA_V2.to_owned(),
+        document_id: live.document_id.clone(),
+        base_revision_id: live.revision_id.clone(),
+        tab_id: resolved_tab,
+        strict: true,
+        ops: Vec::new(),
+        text_ops,
+        image_ops,
+        blobs,
+        expected_body_children: u32::try_from(live.blocks.len()).ok(),
+    };
+    (bundle, diags)
+}
+
+fn lower_sorted_hunks(
+    mut hunks: Vec<(Utf16Hunk, DocTextStyle)>,
+    doc_len: u32,
+    diags: &mut Vec<Diagnostic>,
+) -> Vec<DocTextOp> {
     hunks.sort_by(|a, b| {
         b.0.start
             .cmp(&a.0.start)
@@ -184,23 +189,7 @@ pub fn diff_doc_v2(
             }
         }
     }
-
-    // 3. Content-addressed Phase 2 image diff (elide unchanged 3x PNGs by SHA-256).
-    let (image_ops, blobs) = diff_images(live, target, assets, &mut diags);
-
-    let bundle = PatchBundle {
-        schema: PATCH_SCHEMA_V2.to_owned(),
-        document_id: live.document_id.clone(),
-        base_revision_id: live.revision_id.clone(),
-        tab_id: resolved_tab,
-        strict: true,
-        ops: Vec::new(),
-        text_ops,
-        image_ops,
-        blobs,
-        expected_body_children: u32::try_from(live.blocks.len()).ok(),
-    };
-    (bundle, diags)
+    text_ops
 }
 
 fn resolve_tab_id(
@@ -278,67 +267,4 @@ fn check_comment_safety(
             }
         }
     }
-}
-
-fn collect_target_paragraphs(doc: &PlacedDoc, kit: &KitSpec) -> Vec<(String, DocTextStyle)> {
-    let mut out = Vec::new();
-    let body_st = body_text_style(kit);
-    for b in &doc.blocks {
-        match &b.kind {
-            PlacedKind::TitleBanner {
-                title, subtitle, ..
-            } => {
-                let mut h = body_st.clone();
-                h.font_family = kit.fonts.heading.clone();
-                h.bold = true;
-                out.push((title.clone(), h));
-                if let Some(sub) = subtitle {
-                    out.push((sub.clone(), body_st.clone()));
-                }
-            }
-            PlacedKind::Heading { number, text, .. } => {
-                let mut h = body_st.clone();
-                h.font_family = kit.fonts.heading.clone();
-                h.bold = true;
-                let full = if number.is_empty() {
-                    text.replace('\n', " ")
-                } else {
-                    format!("{number} {}", text.replace('\n', " "))
-                };
-                out.push((full, h));
-            }
-            PlacedKind::Paragraph { lines } => {
-                let (txt, _) = flatten_lines_with_runs(lines, kit);
-                out.push((txt, body_st.clone()));
-            }
-            PlacedKind::List { items, .. } => {
-                for item in items {
-                    let (txt, _) = flatten_lines_with_runs(item, kit);
-                    out.push((txt, body_st.clone()));
-                }
-            }
-            _ => {}
-        }
-    }
-    out
-}
-
-fn collect_target_tables(doc: &PlacedDoc, kit: &KitSpec) -> Vec<BTreeMap<(u32, u32), String>> {
-    let mut tables = Vec::new();
-    for b in &doc.blocks {
-        if let PlacedKind::Table { rows, .. } = &b.kind {
-            let mut map = BTreeMap::new();
-            for (r, row) in rows.iter().enumerate() {
-                for (c, cell) in row.cells.iter().enumerate() {
-                    let (txt, _) = flatten_lines_with_runs(&cell.lines, kit);
-                    map.insert(
-                        (u32::try_from(r).unwrap_or(0), u32::try_from(c).unwrap_or(0)),
-                        txt,
-                    );
-                }
-            }
-            tables.push(map);
-        }
-    }
-    tables
 }

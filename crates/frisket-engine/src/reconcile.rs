@@ -4,7 +4,7 @@ use frisket_diff::{build_empty_doc_bundle, diff_doc_v2, diff_plain_text, diff_sl
 use frisket_export_gdocs::encode_patch_bundle;
 use frisket_export_gslides::encode_slide_patch_bundle;
 use frisket_model::diag::{Diagnostic, Report, Severity};
-use frisket_model::layout::{AssetMap, PlacedDoc, PlacedKind};
+use frisket_model::layout::{AssetMap, PlacedDoc, PlacedKind, format_heading_plain};
 use frisket_model::patch::{
     LiveSlideSnapshot, LiveSnapshot, PatchBundle, SLIDE_SNAPSHOT_SCHEMA, SLIDE_SNAPSHOT_SCHEMA_V2,
     SNAPSHOT_SCHEMA_V2, SlidePatchBundle,
@@ -199,13 +199,13 @@ fn placed_doc_plain_text(doc: &PlacedDoc) -> String {
             PlacedKind::TitleBanner {
                 title, subtitle, ..
             } => {
-                lines.push(title.clone());
+                lines.push(title.replace('\n', " ").trim().to_owned());
                 if let Some(sub) = subtitle {
-                    lines.push(sub.clone());
+                    lines.push(sub.replace('\n', " ").trim().to_owned());
                 }
             }
             PlacedKind::Heading { number, text, .. } => {
-                lines.push(format!("{number} {}", text.replace('\n', " ")));
+                lines.push(format_heading_plain(number, text));
             }
             PlacedKind::Paragraph { lines: pl } => {
                 lines.push(

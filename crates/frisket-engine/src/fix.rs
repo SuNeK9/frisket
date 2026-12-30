@@ -7,10 +7,18 @@
 use frisket_model::diag::{AppliedFix, Diagnostic, Fix, FixOutcome, Report};
 use frisket_model::layout::AssetMap;
 
-use crate::check_source_with_assets;
+use crate::{check_deck_with_assets, check_source_with_assets, is_deck_source};
 
 /// Hard upper bound on fix rounds (mirrors `MaxRounds` in `spec/DocFixLoop.tla`).
 pub const HARD_MAX_ROUNDS: usize = 16;
+
+fn check_any(src: &str, assets: &AssetMap) -> Report {
+    if is_deck_source(src) {
+        check_deck_with_assets(src, assets).1
+    } else {
+        check_source_with_assets(src, assets).1
+    }
+}
 
 /// Apply tried fixes iteratively up to `max_rounds` (capped at [`HARD_MAX_ROUNDS`]).
 #[tauten::pure]
@@ -18,7 +26,7 @@ pub const HARD_MAX_ROUNDS: usize = 16;
 pub fn fix_source(src: &str, assets: &AssetMap, max_rounds: usize) -> FixOutcome {
     let budget = max_rounds.min(HARD_MAX_ROUNDS);
     let mut cur = src.to_owned();
-    let (_, mut report) = check_source_with_assets(&cur, assets);
+    let mut report = check_any(&cur, assets);
     let mut applied = Vec::new();
     let mut rounds = 0usize;
 
@@ -90,7 +98,7 @@ fn synthesize_syntax_fix(src: &str, d: &Diagnostic) -> Option<Fix> {
             replacement: slice.replace('\t', "  "),
         });
     }
-    if d.code == "S004" && slice.starts_with("####") {
+    if d.code == "S014" && slice.starts_with("####") {
         let rest = slice.trim_start_matches('#');
         return Some(Fix {
             description: "promote heading depth to `###` (maximum allowed level 3)".to_owned(),
@@ -112,7 +120,7 @@ fn try_best_candidate(
         let Some(next_src) = apply_span_fix(cur, fix) else {
             continue;
         };
-        let (_, next_rep) = check_source_with_assets(&next_src, assets);
+        let next_rep = check_any(&next_src, assets);
         let strictly_better =
             (next_rep.errors, next_rep.warnings) < (cur_rep.errors, cur_rep.warnings);
         if !strictly_better {

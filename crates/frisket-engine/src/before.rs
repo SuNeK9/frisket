@@ -1,7 +1,7 @@
 //! Structural diff against an earlier revision (`frisket check --before`, `#15`).
 
 use frisket_model::diag::{Report, StructuralChanges};
-use frisket_model::layout::{AssetMap, PlacedBlock, PlacedDoc, PlacedKind};
+use frisket_model::layout::{AssetMap, PlacedBlock, PlacedDoc, PlacedKind, format_heading_plain};
 
 use crate::check_source_with_assets;
 
@@ -131,7 +131,7 @@ fn block_label(block: &PlacedBlock) -> String {
     match &block.kind {
         PlacedKind::TitleBanner { title, .. } => format!("banner `{title}`"),
         PlacedKind::Heading { number, text, .. } => {
-            format!("heading {number} `{}`", text.replace('\n', " "))
+            format!("heading `{}`", format_heading_plain(number, text))
         }
         PlacedKind::Paragraph { .. } => "paragraph".to_owned(),
         PlacedKind::Code { .. } => "code".to_owned(),

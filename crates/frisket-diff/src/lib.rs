@@ -6,6 +6,7 @@ mod b64;
 pub mod docs_empty;
 pub mod docs_styles;
 pub mod docs_v2;
+mod docs_v2_align;
 mod docs_v2_images;
 pub mod myers;
 pub mod slides;

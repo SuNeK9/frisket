@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use frisket_model::layout::{KitSpec, PlacedKind};
+use frisket_model::layout::{KitSpec, PlacedKind, format_figure_caption, format_heading_plain};
 use frisket_model::patch::{DocStyledRun, DocTableCellSpec, ImageTargetSlot, NewTableSpec};
 
 use crate::docs_styles::{
@@ -135,7 +135,7 @@ pub(super) fn lower_block(
                 },
             });
             if !caption.is_empty() {
-                push_caption_para(&format!("Figure {number}: {caption}"), kit, elements);
+                push_caption_para(&format_figure_caption(number, caption), kit, elements);
             }
         }
         PlacedKind::FigureGrid {
@@ -204,6 +204,8 @@ fn lower_title_banner(
             bullet: None,
         });
     }
+    let title_clean = title.replace('\n', " ");
+    let title_clean = title_clean.trim().to_owned();
     let mut t_st = body_text_style(kit);
     t_st.font_family = kit.fonts.heading.clone();
     t_st.font_size_pt_x10 = 240;
@@ -215,14 +217,16 @@ fn lower_title_banner(
     elements.push(EmittedElement::Para {
         runs: vec![DocStyledRun {
             start_offset: 0,
-            end_offset: utf16_len(title),
+            end_offset: utf16_len(&title_clean),
             style: t_st,
         }],
-        text: title.to_owned(),
+        text: title_clean,
         para_style: tp,
         bullet: None,
     });
     if let Some(sub) = subtitle {
+        let sub_clean = sub.replace('\n', " ");
+        let sub_clean = sub_clean.trim().to_owned();
         let mut s_st = body_text_style(kit);
         s_st.font_size_pt_x10 = 120;
         s_st.fg_hex = kit.palette.muted_hex.clone();
@@ -232,10 +236,10 @@ fn lower_title_banner(
         elements.push(EmittedElement::Para {
             runs: vec![DocStyledRun {
                 start_offset: 0,
-                end_offset: utf16_len(sub),
+                end_offset: utf16_len(&sub_clean),
                 style: s_st,
             }],
-            text: sub.to_owned(),
+            text: sub_clean,
             para_style: sp,
             bullet: None,
         });
@@ -301,11 +305,7 @@ fn lower_heading(
     kit: &KitSpec,
     elements: &mut Vec<EmittedElement>,
 ) {
-    let full = if number.is_empty() {
-        text.replace('\n', " ")
-    } else {
-        format!("{number} {}", text.replace('\n', " "))
-    };
+    let full = format_heading_plain(number, text);
     let (named, size_sub, before_sub, after_sub) = match level {
         1 => (
             "HEADING_1",

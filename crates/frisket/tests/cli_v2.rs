@@ -111,5 +111,26 @@ fn cli_reconcile_empty_render_gdoc_json_and_apps_script_modes() {
     let slides_gs = String::from_utf8_lossy(&out4.stdout);
     assert!(slides_gs.contains("exportFrisketSlideBaseline"));
 
+    // 5. `frisket reconcile deck.md --empty` must exit non-zero with helpful `.pptx` + sidebar hint (#38).
+    let deck_path = dir.join("deck.md");
+    fs::write(
+        &deck_path,
+        "+++\ntitle = \"Deck\"\nkit = \"executive\"\nkind = \"deck\"\nslide_size = \"16:9\"\n+++\n\n::: slide s1 { template = title }\n:::\n",
+    )
+    .expect("write deck");
+    let deck_out = Command::new(frisket_bin())
+        .args([
+            "reconcile",
+            deck_path.to_str().expect("deck path"),
+            "--empty",
+            "-o",
+            dir.join("deck.patch.json").to_str().expect("out"),
+        ])
+        .output()
+        .expect("run reconcile --empty on deck");
+    assert!(!deck_out.status.success());
+    let stderr = String::from_utf8_lossy(&deck_out.stderr);
+    assert!(stderr.contains("deck.pptx") && stderr.contains("apps-script slides"));
+
     let _ = fs::remove_dir_all(&dir);
 }

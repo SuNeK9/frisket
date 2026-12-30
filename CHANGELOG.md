@@ -2,6 +2,30 @@
 
 User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
+## [1.1.1]
+
+### Added
+
+- **MCP `apps_script` tool & self-tested `frisket guide slides` (`#38`):** Added a 7th read-only `apps_script` tool to `frisket mcp` (`docs`/`slides`, `standalone`/`library`/`stub`) and expanded `GUIDE` / `GUIDE_SLIDES` with `@OnlyCurrentDoc` baseline export onboarding and a full runnable 16:9 deck example compiled & verified in `tests/guide.rs` ([#38](https://github.com/tympan-dev/frisket/issues/38)).
+- **Frontmatter & inline span near-miss tried fixes (`#37`):** Unknown near-miss frontmatter keys (`slide_aspect`/`aspect` -> `slide_size`, `page_size`/`paper` -> `page`, `cols` -> `columns`) emit `S005` with exact key span and tried `Fix`; unknown `Inline::RoleSpan` attributes (`[text]{ role = blue }`) emit `K005` with tried fix (`role` -> `service`) ([#37](https://github.com/tympan-dev/frisket/issues/37)).
+
+### Fixed
+
+- **Heading leading space, double figure/subfigure prefixes, & Docs v2 structural alignment (`#36`):** Added canonical `format_heading_plain`, `format_figure_caption`, and `format_subfigure_caption` helpers in `frisket-model::layout` eliminating leading spaces on unnumbered headings in `reconcile` / `before`, `"Figure Figure\u{00A0}1:"` / `"((a))"` double-prefixes in Build-from-Empty, multi-line `TitleBanner` splits, and `docs_v2` eyebrow/caption/meta/callout alignment shifts ([#36](https://github.com/tympan-dev/frisket/issues/36)).
+- **`fmt` `numbering` round-trip, `.typ` `numbering`, & deck-aware `frisket fix` (`#37`, `#38`):** `frisket fmt` now preserves `numbering = true|false`, `.typ` honors `frontmatter.numbering`, `frisket fix` dispatches `kind = "deck"` and fixes `S014` (`####` -> `###`), and `frisket reconcile --empty` refuses decks with a clear `.pptx` + `apps-script slides` hint ([#37](https://github.com/tympan-dev/frisket/issues/37), [#38](https://github.com/tympan-dev/frisket/issues/38)).
+
+## [1.1.0]
+
+### Added
+
+- **Apps Script v2 & Rich Multi-Tab Google Docs/Slides Live Sync (`#30`–`#35`):** Proved 6 new patch-kernel predicates in Lean 4 (**38/38 claims, 38 mutants killed, 0 failures**), calibrated multi-tab/preflight Alloy 6 & TLA+ specs, added one-click `baseline.json` export in `docs-sidebar.gs` and `slides-sidebar.gs`, Build-from-Empty Docs API v2 (`reconcile --empty` / `render -o out.gdoc.json`), OOXML SHA-256 asset tags, `frisket apps-script <docs|slides> --mode standalone|library|stub`, and a Node/V8 mock-API test harness in `scripts/gate`.
+
+## [1.0.0]
+
+### Added
+
+- **Side-by-side `::: figure-grid` & KPI `metrics` slide template:** Certified `figure_grid_fit_ok` & `figure_slot_fit_ok` (32/32 Lean 4 claims), pure-Rust `.docx` Google Docs exporter with explicit kit fonts (`Plus Jakarta Sans`, `Inter`, `Source Serif 4`, `JetBrains Mono`), and stateless stdio `frisket mcp`.
+
 ## [0.6.0]
 
 ### Added

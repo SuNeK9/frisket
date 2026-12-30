@@ -5,12 +5,14 @@ use frisket_engine::{
     reconcile_slide_snapshot, render_source_html_with_assets, render_source_pdf_with_assets,
     render_source_typst,
 };
-use frisket_model::layout::AssetMap;
+use frisket_model::layout::{
+    AssetMap, format_figure_caption, format_heading_plain, format_subfigure_caption,
+};
 use frisket_model::patch::{
-    DocTextOp, ImageTargetSlot, LiveComment, LiveDocBlock, LiveInlineImage, LiveSlideElement,
-    LiveSlideSnapshot, LiveSnapshot, LiveTabMeta, PATCH_SCHEMA_V2, SLIDE_PATCH_SCHEMA_V2,
-    SLIDE_SNAPSHOT_SCHEMA, SLIDE_SNAPSHOT_SCHEMA_V2, SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_V2,
-    SlidePatchOp, SlidePatchOpV2,
+    DocTextOp, ImageTargetSlot, LiveCellPara, LiveComment, LiveDocBlock, LiveInlineImage,
+    LiveSlideElement, LiveSlideSnapshot, LiveSnapshot, LiveTabMeta, LiveTableCell, PATCH_SCHEMA_V2,
+    PatchOp, SLIDE_PATCH_SCHEMA_V2, SLIDE_SNAPSHOT_SCHEMA, SLIDE_SNAPSHOT_SCHEMA_V2,
+    SNAPSHOT_SCHEMA, SNAPSHOT_SCHEMA_V2, SlidePatchOp, SlidePatchOpV2,
 };
 
 #[test]
@@ -30,7 +32,7 @@ Keep reviewer clause intact while adding updated p99 target.
         document_id: "doc-123".to_owned(),
         revision_id: "rev-42".to_owned(),
         tab_id: None,
-        plain_text: "Order RFC\n1 Context\nKeep reviewer clause intact.\n".to_owned(),
+        plain_text: "Order RFC\nContext\nKeep reviewer clause intact.\n".to_owned(),
         comments: vec![LiveComment {
             id: "cmt-1".to_owned(),
             author: "Alice".to_owned(),
@@ -46,7 +48,15 @@ Keep reviewer clause intact while adding updated p99 target.
     };
     let (bundle, json, rep) = reconcile_doc_snapshot(&safe_snap, doc, &AssetMap::default());
     assert!(rep.ok, "safe edit should succeed: {:#?}", rep.diagnostics);
-    assert!(bundle.is_some());
+    let bundle = bundle.expect("PatchBundle");
+    // Unnumbered heading must NOT receive a leading space (`#36`).
+    assert!(
+        !bundle.ops.iter().any(
+            |op| matches!(op, PatchOp::InsertUtf16Text { text, .. } if text.contains(" Context"))
+        ),
+        "reconcile must not inject leading space before unnumbered heading: {:#?}",
+        bundle.ops
+    );
     assert!(json.expect("JSON").contains("frisket.patch/v1"));
 
     let unsafe_doc = "\
@@ -197,7 +207,7 @@ page = \"pageless\"
 
 # Overview
 
-Service `payments-api`{role=blue} calls `ledger-db`{role=jade} with **zero** drift.
+Service [payments-api]{ service = blue } calls [ledger-db]{ service = jade } with **zero** drift.
 
 ::: callout { role = blue, title = \"Key Decision\" }
 Use sub-batch 1A -> get -> 1B for new tables.
@@ -277,16 +287,16 @@ Use sub-batch 1A -> get -> 1B for new tables.
             LiveDocBlock::Paragraph {
                 child_index: 2,
                 start_index: 40,
-                end_index: 51,
+                end_index: 49,
                 named_style: "HEADING_1".to_owned(),
                 bullet: false,
-                text: "1 Overview\n".to_owned(),
+                text: "Overview\n".to_owned(),
                 inline_images: Vec::new(),
             },
             LiveDocBlock::Paragraph {
                 child_index: 3,
-                start_index: 51,
-                end_index: 110,
+                start_index: 49,
+                end_index: 108,
                 named_style: "NORMAL_TEXT".to_owned(),
                 bullet: false,
                 text: "Service payments-api calls ledger-db with old drift.\n".to_owned(),
@@ -294,14 +304,14 @@ Use sub-batch 1A -> get -> 1B for new tables.
             },
             LiveDocBlock::Paragraph {
                 child_index: 4,
-                start_index: 110,
-                end_index: 112,
+                start_index: 108,
+                end_index: 110,
                 named_style: "NORMAL_TEXT".to_owned(),
                 bullet: false,
                 text: "\n".to_owned(),
                 inline_images: vec![LiveInlineImage {
                     inline_object_id: "kix.img1".to_owned(),
-                    utf16_index: 110,
+                    utf16_index: 108,
                     alt_title: Some(format!("frisket:fig:fig/arch.toml:sha256:{fig_sha}")),
                     frisket_key: Some("fig/arch.toml".to_owned()),
                     blob_sha256: Some(fig_sha),
@@ -400,4 +410,200 @@ Updated v2 notes.
         "unchanged slide image must send 0 bytes"
     );
     assert!(b2.image_ops[0].unchanged);
+}
+
+#[test]
+fn canonical_formatting_helpers_and_docs_v2_rfc_fixed_point() {
+    assert_eq!(format_heading_plain("", "Architecture"), "Architecture");
+    assert_eq!(
+        format_heading_plain("1.2", "Rollout\nPlan"),
+        "1.2 Rollout Plan"
+    );
+    assert_eq!(
+        format_figure_caption("Figure\u{00A0}1", "Pipeline"),
+        "Figure\u{00A0}1: Pipeline"
+    );
+    assert_eq!(format_subfigure_caption("(a)", "Left"), "(a) Left");
+
+    let rfc = "\
++++
+title = \"Order Pipeline\"
+subtitle = \"Sub-300ms settlement\"
+kit = \"executive\"
+page = \"pageless\"
+kind = \"rfc\"
+
+[meta]
+author = \"Tarek\"
+status = \"Draft\"
++++
+
+# Context
+
+Event-driven settlement replaces polling.
+
+::: callout { role = blue, title = \"Decision\" }
+Keep idempotent replay keys.
+:::
+
+| Stage | Target |
+| --- | ---: |
+| Ingest | 40 ms |
+
+::: figure arch { src = \"fig/arch.toml\", caption = \"Pipeline\" }
+";
+    let mut assets = AssetMap::default();
+    assets.tympan_sources.insert(
+        "fig/arch.toml".to_owned(),
+        b"[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n".to_vec(),
+    );
+
+    let (empty_opt, _, empty_rep) = reconcile_doc_empty(rfc, &assets, Some("t.0".to_owned()));
+    assert!(empty_rep.ok, "{:#?}", empty_rep.diagnostics);
+    let empty_b = empty_opt.expect("empty bundle");
+    let serialized = serde_json::to_string(&empty_b).expect("json");
+    assert!(
+        !serialized.contains("Figure Figure"),
+        "must never double Figure prefix"
+    );
+    assert!(
+        !serialized.contains("(("),
+        "must never double subfigure parentheses"
+    );
+
+    // Simulate a live v2 snapshot matching the built RFC (eyebrow, title, subtitle, [meta] table,
+    // heading, paragraph, callout table, pipe table, figure + caption) and verify 0-op fixed point!
+    let fig_sha = empty_b.image_ops[0].blob_sha256.clone();
+    let mut cursor = 1u32;
+    let mk_para = |cursor: &mut u32, child_index: u32, named_style: &str, text: &str| {
+        let start = *cursor;
+        let len = text.encode_utf16().count() as u32;
+        *cursor += len;
+        LiveDocBlock::Paragraph {
+            child_index,
+            start_index: start,
+            end_index: *cursor,
+            named_style: named_style.to_owned(),
+            bullet: false,
+            text: text.to_owned(),
+            inline_images: Vec::new(),
+        }
+    };
+    let mk_tbl =
+        |cursor: &mut u32, child_index: u32, rows: u32, cols: u32, entries: &[(u32, u32, &str)]| {
+            let t_start = *cursor;
+            let mut cells = Vec::new();
+            for &(r, c, txt) in entries {
+                let cs = *cursor;
+                let len = txt.encode_utf16().count() as u32;
+                *cursor += len;
+                cells.push(LiveTableCell {
+                    row: r,
+                    col: c,
+                    start_index: cs,
+                    end_index: *cursor,
+                    text: txt.to_owned(),
+                    paragraphs: vec![LiveCellPara {
+                        start_index: cs,
+                        end_index: *cursor,
+                        text: txt.to_owned(),
+                        inline_images: Vec::new(),
+                    }],
+                });
+            }
+            LiveDocBlock::Table {
+                child_index,
+                start_index: t_start,
+                end_index: *cursor,
+                rows,
+                cols,
+                cells,
+            }
+        };
+    let blocks = vec![
+        mk_para(&mut cursor, 0, "NORMAL_TEXT", "REQUEST FOR COMMENTS\n"),
+        mk_para(&mut cursor, 1, "TITLE", "Order Pipeline\n"),
+        mk_para(&mut cursor, 2, "SUBTITLE", "Sub-300ms settlement\n"),
+        mk_tbl(
+            &mut cursor,
+            3,
+            1,
+            2,
+            &[(0, 0, "author: Tarek\n"), (0, 1, "status: Draft\n")],
+        ),
+        mk_para(&mut cursor, 4, "HEADING_1", "Context\n"),
+        mk_para(
+            &mut cursor,
+            5,
+            "NORMAL_TEXT",
+            "Event-driven settlement replaces polling.\n",
+        ),
+        mk_tbl(
+            &mut cursor,
+            6,
+            1,
+            1,
+            &[(0, 0, "Decision\nKeep idempotent replay keys.\n")],
+        ),
+        mk_tbl(
+            &mut cursor,
+            7,
+            2,
+            2,
+            &[
+                (0, 0, "Stage\n"),
+                (0, 1, "Target\n"),
+                (1, 0, "Ingest\n"),
+                (1, 1, "40\u{00A0}ms\n"),
+            ],
+        ),
+        {
+            let s = cursor;
+            cursor += 2;
+            LiveDocBlock::Paragraph {
+                child_index: 8,
+                start_index: s,
+                end_index: cursor,
+                named_style: "NORMAL_TEXT".to_owned(),
+                bullet: false,
+                text: "\n".to_owned(),
+                inline_images: vec![LiveInlineImage {
+                    inline_object_id: "kix.1".to_owned(),
+                    utf16_index: s,
+                    alt_title: Some(format!("frisket:fig:fig/arch.toml:sha256:{fig_sha}")),
+                    frisket_key: Some("fig/arch.toml".to_owned()),
+                    blob_sha256: Some(fig_sha),
+                }],
+            }
+        },
+        mk_para(&mut cursor, 9, "NORMAL_TEXT", "Figure\u{00A0}1: Pipeline\n"),
+    ];
+    let live_fp = LiveSnapshot {
+        schema: SNAPSHOT_SCHEMA_V2.to_owned(),
+        document_id: "doc-fp".to_owned(),
+        revision_id: "rev-1".to_owned(),
+        tab_id: Some("t.0".to_owned()),
+        plain_text: String::new(),
+        comments: Vec::new(),
+        available_tabs: vec![LiveTabMeta {
+            tab_id: "t.0".to_owned(),
+            title: "Main".to_owned(),
+            index: 0,
+            parent_tab_id: None,
+        }],
+        body_end_index: cursor + 1,
+        has_suggestions: false,
+        comments_source: Some("currentonly".to_owned()),
+        blocks,
+    };
+    let (fp_bundle, _, fp_rep) = reconcile_doc_snapshot(&live_fp, rfc, &assets);
+    assert!(fp_rep.ok, "{:#?}", fp_rep.diagnostics);
+    let fp = fp_bundle.expect("fixed point bundle");
+    assert!(
+        fp.text_ops.is_empty(),
+        "identical RFC must emit 0 text_ops (no eyebrow/meta/callout drift): {:#?}",
+        fp.text_ops
+    );
+    assert!(fp.image_ops.is_empty());
+    assert!(fp.blobs.is_empty());
 }

@@ -215,7 +215,9 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
 
 fn cmd_render(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
-        eprintln!("usage: frisket render <file.md> -o <out.pdf|out.html> [--before <old.md>]");
+        eprintln!(
+            "usage: frisket render <file.md> -o <out.pdf|out.docx|out.pptx|out.html|out.typ|out.gdoc.json> [--before <old.md>] [--tab <id>]"
+        );
         return ExitCode::from(2);
     };
     let Some(out_path) = parse_output_flag(&args[1..]) else {
@@ -295,7 +297,9 @@ fn cmd_reconcile(args: &[String]) -> ExitCode {
     let snap_path = parse_flag(&args[1..], "--snapshot");
     let tab_opt = parse_flag(&args[1..], "--tab");
     if !empty_mode && snap_path.is_none() {
-        eprintln!("frisket reconcile: pass either `--snapshot <live.json>` or `--empty`");
+        eprintln!(
+            "frisket reconcile: pass `--snapshot <baseline.json>` (exported from the @OnlyCurrentDoc sidebar via `frisket apps-script docs|slides`) or `--empty` (for a blank Google Doc)"
+        );
         return ExitCode::from(2);
     }
     let Some(out_path) = parse_output_flag(&args[1..]) else {
@@ -309,6 +313,12 @@ fn cmd_reconcile(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if empty_mode && is_deck_source(&src) {
+        eprintln!(
+            "frisket reconcile: `--empty` applies to Google Docs only; for a new Google Slides deck run `frisket render {path} -o deck.pptx` (`File > Import slides`), then export `slide-baseline.json` from `frisket apps-script slides` for comment-safe updates"
+        );
+        return ExitCode::from(2);
+    }
     let (patch_opt, report) = if empty_mode {
         let (_, json_opt, r) = reconcile_doc_empty(&src, &assets, tab_opt.map(str::to_owned));
         (json_opt, r)

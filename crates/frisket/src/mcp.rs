@@ -22,6 +22,7 @@ use frisket_engine::{
     reconcile_snapshot_json_for_tab,
 };
 
+use crate::apps_script::{DeployMode, TargetKind, generate_bundle};
 use crate::mcp_render::{assets_from_args, call_render};
 
 const DEFAULT_PROTOCOL: &str = "2024-11-05";
@@ -115,6 +116,7 @@ fn handle_tool_call(id: Value, params: Option<&Value>) -> Value {
         "fmt" => call_fmt(id, args),
         "render" => call_render(id, args),
         "reconcile" => call_reconcile(id, args),
+        "apps_script" => call_apps_script(id, args),
         _ => rpc_error(id, -32602, &format!("Unknown tool: {name}")),
     }
 }
@@ -184,6 +186,13 @@ fn call_reconcile(id: Value, args: Option<&Map<String, Value>>) -> Value {
     let tab = args.and_then(|a| a.get("tab")).and_then(Value::as_str);
     let assets = assets_from_args(args);
     let (patch, report) = if empty {
+        if is_deck_source(source) {
+            return rpc_error(
+                id,
+                -32602,
+                "`empty: true` applies to Google Docs only; render decks to `.pptx` (`File > Import slides`) and export `slide-baseline.json` via the `apps_script` (`slides`) sidebar",
+            );
+        }
         let (_, json_opt, rep) = reconcile_doc_empty(source, &assets, tab.map(str::to_owned));
         (json_opt, rep)
     } else {
@@ -191,12 +200,60 @@ fn call_reconcile(id: Value, args: Option<&Map<String, Value>>) -> Value {
             return rpc_error(
                 id,
                 -32602,
-                "reconcile requires string `snapshot` or `empty: true`",
+                "reconcile requires string `snapshot` (exported via the `apps_script` sidebar) or `empty: true` (for a blank Google Doc)",
             );
         };
         reconcile_snapshot_json_for_tab(snapshot, source, &assets, tab)
     };
     let body = json!({ "ok": report.ok, "patch": patch, "report": report });
+    tool_text_ok(id, serde_json::to_string(&body).unwrap_or_default())
+}
+
+fn call_apps_script(id: Value, args: Option<&Map<String, Value>>) -> Value {
+    let target_str = args
+        .and_then(|a| a.get("target"))
+        .and_then(Value::as_str)
+        .unwrap_or("docs");
+    let target = match target_str {
+        "docs" => TargetKind::Docs,
+        "slides" => TargetKind::Slides,
+        other => {
+            return rpc_error(
+                id,
+                -32602,
+                &format!("unknown apps_script target `{other}`; expected `docs` or `slides`"),
+            );
+        }
+    };
+    let mode_str = args
+        .and_then(|a| a.get("mode"))
+        .and_then(Value::as_str)
+        .unwrap_or("standalone");
+    let mode = match mode_str {
+        "standalone" => DeployMode::Standalone,
+        "library" => DeployMode::Library,
+        "stub" => DeployMode::Stub,
+        other => {
+            return rpc_error(
+                id,
+                -32602,
+                &format!(
+                    "unknown apps_script mode `{other}`; expected `standalone`, `library`, or `stub`"
+                ),
+            );
+        }
+    };
+    let library_id = args
+        .and_then(|a| a.get("library_id"))
+        .and_then(Value::as_str);
+    let bundle = generate_bundle(target, mode, library_id);
+    let body = json!({
+        "target": target_str,
+        "mode": mode_str,
+        "script_filename": bundle.script_filename,
+        "script_source": bundle.script_source,
+        "manifest_json": bundle.manifest_json
+    });
     tool_text_ok(id, serde_json::to_string(&body).unwrap_or_default())
 }
 
@@ -284,7 +341,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "reconcile",
-            "description": "Compute a comment-safe Google Docs or Slides PatchBundle against a live JSON snapshot, or build from an empty Doc (`empty: true`).",
+            "description": "Compute a comment-safe Google Docs or Slides PatchBundle against a live JSON snapshot exported by the `@OnlyCurrentDoc` Apps Script sidebar (fetch the sidebar via `apps_script`), or populate a blank Google Doc in-place (`empty: true`).",
             "inputSchema": {
                 "type": "object",
                 "required": ["source"],
@@ -294,6 +351,19 @@ fn tool_definitions() -> Value {
                     "empty": { "type": "boolean" },
                     "tab": { "type": "string" },
                     "files": { "type": "object", "additionalProperties": { "type": "string" } }
+                }
+            }
+        },
+        {
+            "name": "apps_script",
+            "description": "Return the least-privilege `@OnlyCurrentDoc` Google Docs or Slides Apps Script v2 sidebar (with one-click baseline.json snapshot export and chunked patch apply) plus its `appsscript.json` manifest.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["target"],
+                "properties": {
+                    "target": { "type": "string", "enum": ["docs", "slides"] },
+                    "mode": { "type": "string", "enum": ["standalone", "library", "stub"] },
+                    "library_id": { "type": "string" }
                 }
             }
         }
@@ -316,7 +386,7 @@ mod tests {
         assert!(handle_line(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
 
         let list = handle_line(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#).expect("list");
-        assert_eq!(list["result"]["tools"].as_array().map(Vec::len), Some(6));
+        assert_eq!(list["result"]["tools"].as_array().map(Vec::len), Some(7));
 
         let guide = handle_line(
             r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"guide","arguments":{"topic":"slides"}}}"#,
@@ -373,6 +443,36 @@ mod tests {
         assert!(patch_str.contains("frisket.patch/v2"));
         assert!(
             patch_str.contains("\"tab_id\": \"t.0\"") || patch_str.contains("\"tab_id\":\"t.0\"")
+        );
+
+        let gas_req = json!({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {
+                "name": "apps_script",
+                "arguments": { "target": "docs", "mode": "stub", "library_id": "LIB99" }
+            }
+        });
+        let gas_resp = handle_line(&gas_req.to_string()).expect("apps_script tool");
+        let gas_payload: Value = serde_json::from_str(
+            gas_resp["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap_or("{}"),
+        )
+        .expect("gas payload");
+        assert_eq!(gas_payload["script_filename"], "frisket-docs-stub.gs");
+        assert!(
+            gas_payload["script_source"]
+                .as_str()
+                .unwrap_or("")
+                .contains("exportFrisketBaseline")
+        );
+        assert!(
+            gas_payload["manifest_json"]
+                .as_str()
+                .unwrap_or("")
+                .contains("LIB99")
         );
     }
 }

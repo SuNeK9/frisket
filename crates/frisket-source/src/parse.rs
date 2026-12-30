@@ -150,15 +150,54 @@ fn parse_frontmatter(
             meta: raw.meta,
         }),
         Err(e) => {
-            diags.push(err(
-                "S005",
-                &format!("invalid TOML frontmatter: {e}"),
-                Some(span_from(lines[start_line].start, lines[end_line].end)),
-                Vec::new(),
-            ));
+            if let Some(diag) = diagnose_frontmatter_typo(&lines[start_line + 1..end_line]) {
+                diags.push(diag);
+            } else {
+                diags.push(err(
+                    "S005",
+                    &format!("invalid TOML frontmatter: {e}"),
+                    Some(span_from(lines[start_line].start, lines[end_line].end)),
+                    Vec::new(),
+                ));
+            }
             Some(default_fm)
         }
     }
+}
+
+fn diagnose_frontmatter_typo(fm_lines: &[LineRec<'_>]) -> Option<Diagnostic> {
+    const TYPOS: &[(&str, &str)] = &[
+        ("slide_aspect", "slide_size"),
+        ("aspect", "slide_size"),
+        ("page_size", "page"),
+        ("paper", "page"),
+        ("cols", "columns"),
+    ];
+    for line in fm_lines {
+        let trimmed = line.text.trim_start();
+        let indent = line.text.len() - trimmed.len();
+        let Some((lhs, _)) = trimmed.split_once('=') else {
+            continue;
+        };
+        let key = lhs.trim();
+        for &(bad, good) in TYPOS {
+            if key == bad {
+                let lo = line.start + indent;
+                let span = span_from(lo, lo + bad.len());
+                return Some(err(
+                    "S005",
+                    &format!("unknown frontmatter key `{bad}`; did you mean `{good}`?"),
+                    Some(span),
+                    vec![Fix {
+                        description: format!("rename `{bad}` to `{good}`"),
+                        span,
+                        replacement: good.to_owned(),
+                    }],
+                ));
+            }
+        }
+    }
+    None
 }
 
 fn split_lines(src: &str) -> Vec<LineRec<'_>> {

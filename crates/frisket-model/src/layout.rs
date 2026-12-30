@@ -251,3 +251,59 @@ pub struct PlacedDoc {
     pub page_count: u32,
     pub blocks: Vec<PlacedBlock>,
 }
+
+/// Format a heading's display text without leading spaces when `number` is empty and with
+/// internal balanced line breaks collapsed to single spaces (`#36`).
+#[must_use]
+pub fn format_heading_plain(number: &str, text: &str) -> String {
+    let clean_text = text.replace('\n', " ");
+    let clean_text = clean_text.trim();
+    let clean_num = number.trim();
+    if clean_num.is_empty() {
+        clean_text.to_owned()
+    } else if clean_text.is_empty() {
+        clean_num.to_owned()
+    } else {
+        format!("{clean_num} {clean_text}")
+    }
+}
+
+/// Format a figure caption without doubling an existing `"Figure"` prefix in `number` (`#36`).
+#[must_use]
+pub fn format_figure_caption(number: &str, caption: &str) -> String {
+    let clean_num = number.trim();
+    let clean_cap = caption.replace('\n', " ");
+    let clean_cap = clean_cap.trim();
+    let prefix = if clean_num.is_empty() {
+        String::new()
+    } else if clean_num.starts_with("Figure") {
+        clean_num.to_owned()
+    } else {
+        format!("Figure {clean_num}")
+    };
+    if prefix.is_empty() {
+        clean_cap.to_owned()
+    } else if clean_cap.is_empty() {
+        prefix
+    } else {
+        format!("{prefix}: {clean_cap}")
+    }
+}
+
+/// Format a subfigure caption without doubling existing parentheses in `label` (`#36`).
+#[must_use]
+pub fn format_subfigure_caption(label: &str, caption: &str) -> String {
+    let clean_cap = caption.replace('\n', " ");
+    let clean_cap = clean_cap.trim();
+    if clean_cap.is_empty() {
+        return String::new();
+    }
+    let clean_lbl = label.trim();
+    if clean_lbl.is_empty() {
+        clean_cap.to_owned()
+    } else if clean_lbl.starts_with('(') && clean_lbl.ends_with(')') {
+        format!("{clean_lbl} {clean_cap}")
+    } else {
+        format!("({clean_lbl}) {clean_cap}")
+    }
+}

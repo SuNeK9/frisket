@@ -47,6 +47,9 @@ fn fmt_frontmatter(fm: &frisket_model::ast::Frontmatter, out: &mut String) {
     if let Some(cols) = fm.columns {
         out.push_str(&format!("columns = {cols}\n"));
     }
+    if let Some(numbering) = fm.numbering {
+        out.push_str(&format!("numbering = {numbering}\n"));
+    }
     if !fm.cite.is_empty() {
         out.push_str("\n[cite]\n");
         for (k, v) in &fm.cite {

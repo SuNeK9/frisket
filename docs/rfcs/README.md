@@ -1,7 +1,6 @@
 # Frisket RFCs
 
-All seven foundational RFCs were accepted by `@tknawara` on 2026-12-29 as the architecture for
-`tympan-dev/frisket`.
+All ten accepted RFCs define the architecture of `tympan-dev/frisket`.
 
 ## Field rules
 

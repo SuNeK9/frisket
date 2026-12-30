@@ -5,6 +5,7 @@
 pub mod before;
 pub mod deck_pipe;
 pub mod fix;
+pub mod guide;
 pub mod reconcile;
 mod tympan_bridge;
 
@@ -21,7 +22,7 @@ use frisket_kit::{
 use frisket_layout::layout_document;
 use frisket_layout::measure::FontBundle;
 use frisket_model::ast::{AttrValue, Block, BlockKind, Document, Inline};
-use frisket_model::diag::{Diagnostic, Report};
+use frisket_model::diag::{Diagnostic, Fix, Report, Severity};
 use frisket_model::layout::{AssetMap, KitSpec, PlacedDoc};
 use frisket_model::patch::{LiveSnapshot, PatchBundle};
 use frisket_model::span::Span;
@@ -33,70 +34,12 @@ pub use deck_pipe::{
     render_deck_pdf_with_assets, render_deck_pptx_with_assets,
 };
 pub use fix::{HARD_MAX_ROUNDS, fix_source};
+pub use guide::{GUIDE, GUIDE_SLIDES};
 pub use reconcile::{
     reconcile_doc_empty, reconcile_doc_snapshot, reconcile_doc_snapshot_for_tab,
     reconcile_slide_snapshot, reconcile_snapshot_json, reconcile_snapshot_json_for_tab,
     render_source_typst,
 };
-
-/// Compiled-in one-page authoring manual (`frisket guide`), self-tested in unit tests.
-pub const GUIDE: &str = "\
-# Frisket Guide (`frisket-mark/1`)
-
-Write clean Strict Semantic Markdown. Zero styling in prose; the kit owns fonts, colours,
-and spacing. Unknown keys, raw HTML (`<div>`, `<!--`), tabs, and `####` headings are errors.
-
-## Minimal Document
-
-+++
-title = \"Order Pipeline v2\"
-subtitle = \"Cut p99 settlement latency below 400 ms\"
-kit = \"frisket\"          # \"frisket\" (Inter) | \"executive\" (Plus Jakarta Sans + Inter) | \"editorial\" (Source Serif 4 + Inter)
-page = \"letter\"          # \"letter\" (468pt) | \"a4\" | \"pageless\" (612pt fluid Google Docs) | \"wide\"
-kind = \"rfc\"
-
-[meta]
-author = \"Tarek\"
-status = \"In Review\"
-+++
-
-# Architecture {#arch}
-
-See @fig:pipeline and @sec:arch for the 50~ms budget with **bold**, *italic*, `code`,
-[ledger-queue]{ service = iris }, and [Accepted]{ badge = jade }.
-
-::: callout { role = decision, title = \"TL;DR\" }
-We replace polling with an event-driven ledger queue.
-:::
-
-::: figure pipeline { src = \"figures/pipeline.toml\", caption = \"End-to-end order pipeline\" }
-
-| Stage | Current | Target |
-| --- | ---: | ---: |
-| Ingest | 180~ms | 40~ms |
-| Settlement | 3900~ms | 280~ms |
-
-## Commands
-- `frisket check doc.md [--before old.md] [--format json|text]`  validate syntax, refs, kit, and page layout
-- `frisket fix doc.md [--in-place]`                             apply tried fixes with strict monotonicity
-- `frisket fmt doc.md [--check]`                                canonical round-trip formatter
-- `frisket render doc.md -o out.pdf|out.docx|out.html [--before old.md]` render vector PDF, Google-Docs .docx, or HTML workbench
-- `frisket guide [slides]`                                      print this manual
-";
-
-/// Compiled-in slides authoring manual (`frisket guide slides`).
-pub const GUIDE_SLIDES: &str = "\
-# Frisket Slides Guide (`kind = \"deck\"`, 16:9)
-
-Author executive & architecture decks in Strict Semantic Markdown. Zero pixel nudging:
-Frisket snaps every card and figure to an integer 12-column Swiss grid (`1 sub = 1/4 EMU`)
-and exports both native 16:9 vector PDFs and editable `.pptx` decks for Google Slides.
-
-## Canvas & Templates
-- `slide_aspect = \"16:9\"` (`720x405 pt` native Google Slides) or `\"widescreen\"` (`960x540 pt`)
-- `theme = \"light\"` (default) | `\"dark\"` (APCA-verified OKLab charcoal)
-- Templates: `title`, `section`, `statement`, `split`, `three-card`, `grid-2x2`, `metrics`, `table`, `figure`
-";
 
 pub(crate) fn layout_fonts_for(kit: &KitSpec) -> FontBundle<'static> {
     let (body_regular, body_bold, body_italic) = match kit.fonts.body.as_str() {
@@ -272,13 +215,8 @@ fn check_inline_roles(
     for inline in inlines {
         match inline {
             Inline::RoleSpan { attrs, text } => {
-                for key in ["badge", "service", "code", "chip"] {
-                    if let Some(AttrValue::Ident(r) | AttrValue::Str(r)) = attrs.get(key)
-                        && let Some(d) =
-                            check_role_name(r, kit, Some(find_token_span(src, span, r)))
-                    {
-                        diags.push(d);
-                    }
+                for (key, val) in attrs {
+                    check_role_span_attr(src, key, val, kit, span, diags);
                 }
                 check_inline_roles(src, text, kit, span, diags);
             }
@@ -288,6 +226,43 @@ fn check_inline_roles(
             _ => {}
         }
     }
+}
+
+fn check_role_span_attr(
+    src: &str,
+    key: &str,
+    val: &AttrValue,
+    kit: &KitSpec,
+    span: Span,
+    diags: &mut Vec<Diagnostic>,
+) {
+    if matches!(key, "badge" | "service" | "code" | "chip") {
+        if let AttrValue::Ident(r) | AttrValue::Str(r) = val
+            && let Some(d) = check_role_name(r, kit, Some(find_token_span(src, span, r)))
+        {
+            diags.push(d);
+        }
+        return;
+    }
+    let key_span = find_token_span(src, span, key);
+    let fixes = if key == "role" {
+        vec![Fix {
+            description: "replace inline `role` attribute with `service`".to_owned(),
+            span: key_span,
+            replacement: "service".to_owned(),
+        }]
+    } else {
+        Vec::new()
+    };
+    diags.push(Diagnostic {
+        code: "K005".to_owned(),
+        severity: Severity::Error,
+        message: format!(
+            "unknown inline span attribute `{key}`; expected `badge`, `service`, `code`, or `chip`"
+        ),
+        span: Some(key_span),
+        fixes,
+    });
 }
 
 /// Format a Frisket Mark document canonically.
@@ -393,8 +368,8 @@ mod tests {
     fn guide_example_compiles_to_deterministic_pdf_and_html() {
         let start = GUIDE.find("+++\n").expect("frontmatter start in GUIDE");
         let end = GUIDE
-            .find("\n## Commands")
-            .expect("commands heading in GUIDE");
+            .find("\n## Google Docs Live Sync")
+            .expect("live sync heading in GUIDE");
         let example = &GUIDE[start..end];
 
         let (pdf1, rep1) = render_source_pdf_with_assets(example, &AssetMap::default());

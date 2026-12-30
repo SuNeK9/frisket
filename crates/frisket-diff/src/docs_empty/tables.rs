@@ -2,7 +2,10 @@
 //! Build-from-Empty Docs API v2 (`#32`).
 
 use frisket_model::ast::TableAlign;
-use frisket_model::layout::{KitSpec, PlacedLine, PlacedRow, PlacedSubFigure};
+use frisket_model::layout::{
+    KitSpec, PlacedLine, PlacedRow, PlacedSubFigure, format_figure_caption,
+    format_subfigure_caption,
+};
 use frisket_model::patch::{DocStyledRun, DocTableCellSpec, ImageTargetSlot, NewTableSpec};
 
 use crate::docs_styles::{
@@ -229,11 +232,7 @@ pub(super) fn lower_figure_grid(
         let mut p = normal_para_style(kit);
         p.alignment = "CENTER".to_owned();
         p.space_below_pt_x10 = 0;
-        let sub_cap = if item.caption.is_empty() {
-            String::new()
-        } else {
-            format!("({}) {}", item.label, item.caption)
-        };
+        let sub_cap = format_subfigure_caption(&item.label, &item.caption);
         let mut st = body_text_style(kit);
         st.font_size_pt_x10 = sub_to_pt_x10(kit.scale.caption_size_sub).max(85);
         st.fg_hex = kit.palette.muted_hex.clone();
@@ -287,6 +286,6 @@ pub(super) fn lower_figure_grid(
     }));
     *table_ordinal = table_ordinal.saturating_add(1);
     if !caption.is_empty() {
-        push_caption_para(&format!("Figure {number}: {caption}"), kit, elements);
+        push_caption_para(&format_figure_caption(number, caption), kit, elements);
     }
 }
