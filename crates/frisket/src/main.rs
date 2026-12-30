@@ -10,8 +10,8 @@ use frisket_engine::{
     GUIDE, GUIDE_SLIDES, HARD_MAX_ROUNDS, check_against_before, check_deck_with_assets,
     check_source_with_assets, collect_asset_paths, fix_source, format_source, is_deck_source,
     reconcile_snapshot_json, render_deck_html_with_assets, render_deck_pdf_with_assets,
-    render_deck_pptx_with_assets, render_source_html_with_assets, render_source_html_workbench,
-    render_source_pdf_with_assets, render_source_typst,
+    render_deck_pptx_with_assets, render_source_docx_with_assets, render_source_html_with_assets,
+    render_source_html_workbench, render_source_pdf_with_assets, render_source_typst,
 };
 use frisket_model::diag::Report;
 use frisket_model::layout::AssetMap;
@@ -228,6 +228,8 @@ fn cmd_render(args: &[String]) -> ExitCode {
 
     let (bytes_opt, report) = if ext == "pptx" {
         render_deck_pptx_with_assets(&src, &assets)
+    } else if ext == "docx" {
+        render_source_docx_with_assets(&src, &assets)
     } else if ext == "typ" {
         let (t, r) = render_source_typst(&src);
         (t.map(String::into_bytes), r)
@@ -356,7 +358,7 @@ fn print_usage() {
     println!("  frisket fix <file.md> [--in-place] [--format json|text]");
     println!("  frisket fmt <file.md> [--check]");
     println!(
-        "  frisket render <file.md> -o <out.pdf|out.pptx|out.html|out.typ> [--before <old.md>]"
+        "  frisket render <file.md> -o <out.pdf|out.docx|out.pptx|out.html|out.typ> [--before <old.md>]"
     );
     println!("  frisket reconcile <file.md> --snapshot <live.json> -o <patch.json>");
 }

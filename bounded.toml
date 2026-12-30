@@ -25,7 +25,12 @@ workers = 1
 file = "spec/DocLowering.als"
 passes = ["EveryValidDocLowersToValidKix"]
 probes = ["NonVacuousMultiBlockLowering"]
-violates = ["MutantAdjacentTablesAllowed", "MutantEmptyTableCellAllowed"]
+violates = [
+  "MutantAdjacentTablesAllowed",
+  "MutantEmptyTableCellAllowed",
+  "MutantImplicitDefaultFontAllowed",
+  "MutantSecondaryFontShadowAllowed",
+]
 
 [alloy.SlideGridAlgebra]
 file = "spec/SlideGridAlgebra.als"

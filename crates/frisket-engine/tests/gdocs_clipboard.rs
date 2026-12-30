@@ -8,7 +8,7 @@
 //!   weight normalization, non-adjacent table separator, crisp sans tables in `editorial`, and
 //!   `user-select:none` on workbench chrome.
 
-use frisket_engine::render_source_html_with_assets;
+use frisket_engine::{render_source_docx_with_assets, render_source_html_with_assets};
 use frisket_model::layout::AssetMap;
 
 #[test]
@@ -155,4 +155,115 @@ and commit via [append-ledger]{ code = jade }.
     assert!(html.contains("font-family:'JetBrains Mono',monospace;font-size:9pt;font-weight:700;color:#163B7A;background-color:#EAF2FF;\">&#160;edge-gateway&#160;</span>"));
     assert!(html.contains("font-family:'JetBrains Mono',monospace;font-size:9pt;font-weight:700;color:#3B1E78;background-color:#F1ECFC;\">&#160;ledger-queue&#160;</span>"));
     assert!(html.contains("font-family:'JetBrains Mono',monospace;font-size:9pt;font-weight:700;color:#0E4B3E;background-color:#E6F6F2;\">&#160;append-ledger&#160;</span>"));
+    assert!(
+        html.contains("execCopyHtml") && html.contains("font-family:\"$1\""),
+        "HTML workbench must normalize font stacks for Kix and provide offline file:// execCommand fallback"
+    );
+}
+
+fn inflate_zip_entry(zip: &[u8], target: &str) -> Option<String> {
+    let mut pos = 0usize;
+    while pos + 30 <= zip.len() && &zip[pos..pos + 4] == b"PK\x03\x04" {
+        let method = u16::from_le_bytes([zip[pos + 8], zip[pos + 9]]);
+        let comp_len =
+            u32::from_le_bytes([zip[pos + 18], zip[pos + 19], zip[pos + 20], zip[pos + 21]])
+                as usize;
+        let name_len = u16::from_le_bytes([zip[pos + 26], zip[pos + 27]]) as usize;
+        let extra_len = u16::from_le_bytes([zip[pos + 28], zip[pos + 29]]) as usize;
+        let name_start = pos + 30;
+        let data_start = name_start + name_len + extra_len;
+        let name = std::str::from_utf8(&zip[name_start..name_start + name_len]).ok()?;
+        let payload = &zip[data_start..data_start + comp_len];
+        if name == target {
+            if method == 0 {
+                return String::from_utf8(payload.to_vec()).ok();
+            }
+            let mut dec = flate2::read::DeflateDecoder::new(payload);
+            let mut s = String::new();
+            std::io::Read::read_to_string(&mut dec, &mut s).ok()?;
+            return Some(s);
+        }
+        pos = data_start + comp_len;
+    }
+    None
+}
+
+#[test]
+fn docx_export_is_deterministic_explicit_font_on_every_run_and_exact_emu() {
+    let src = r#"+++
+title = "Order Pipeline v2 Architecture RFC"
+subtitle = "Cut p99 settlement latency below 300 ms"
+kit = "executive"
+page = "pageless"
+kind = "rfc"
+
+[meta]
+author = "Tympan Press Engineering"
+date = "2026-12-29"
+status = "Accepted"
++++
+
+# Executive Summary {#summary}
+
+Requests enter [edge-gateway]{ service = blue }, enqueue in [ledger-queue]{ chip = iris },
+and commit via [append-ledger]{ code = jade }.
+
+::: callout { role = decision, title = "Architecture Decision" }
+Zero schema-breaking changes with [Accepted]{ badge = jade } sign-off.
+:::
+
+| Service | Target |
+| --- | ---: |
+| [edge-gateway]{ service = blue } | 40~ms |
+| [append-ledger]{ code = jade } | 140~ms |
+
+```rust
+let q = Queue::new();
+```
+"#;
+    let (docx1, rep1) = render_source_docx_with_assets(src, &AssetMap::default());
+    let (docx2, _) = render_source_docx_with_assets(src, &AssetMap::default());
+    assert!(rep1.ok, "docx check failed: {:?}", rep1.diagnostics);
+    let docx1 = docx1.expect("docx bytes");
+    let docx2 = docx2.expect("docx bytes 2");
+    assert_eq!(
+        docx1, docx2,
+        ".docx output must be byte-for-byte deterministic"
+    );
+    assert!(docx1.starts_with(b"PK\x03\x04"), "must be valid ZIP/OOXML");
+
+    let doc_xml = inflate_zip_entry(&docx1, "word/document.xml").expect("word/document.xml");
+    let styles_xml = inflate_zip_entry(&docx1, "word/styles.xml").expect("word/styles.xml");
+
+    // Explicit Google-Docs-native fonts declared in styles & every single text run.
+    assert!(styles_xml.contains("w:ascii=\"Inter\""));
+    assert!(styles_xml.contains("w:ascii=\"Plus Jakarta Sans\""));
+    assert!(doc_xml.contains("w:ascii=\"Plus Jakarta Sans\""));
+    assert!(doc_xml.contains("w:ascii=\"Inter\""));
+    assert!(doc_xml.contains("w:ascii=\"JetBrains Mono\""));
+    assert!(!doc_xml.contains("Arial"), "must never emit Arial");
+    assert!(!doc_xml.contains("Roboto"), "must never shadow with Roboto");
+
+    // Every `<w:r>` containing `<w:t` must carry an explicit `<w:rFonts` binding.
+    for segment in doc_xml.split("<w:r>").skip(1) {
+        let run = segment.split("</w:r>").next().unwrap_or("");
+        if run.contains("<w:t") {
+            assert!(
+                run.contains("<w:rFonts "),
+                "text run missing explicit <w:rFonts>: {run}"
+            );
+        }
+    }
+
+    // Never emit two adjacent top-level `</w:tbl><w:tbl>` without a separating `<w:p>`.
+    assert!(
+        !doc_xml.contains("</w:tbl>\n<w:tbl>") && !doc_xml.contains("</w:tbl><w:tbl>"),
+        "adjacent tables must be separated by a paragraph"
+    );
+
+    // Colored service chip shading + Document Outline Heading1 style present.
+    assert!(doc_xml.contains("w:pStyle w:val=\"Heading1\""));
+    assert!(doc_xml.contains("w:fill=\"EAF2FF\""));
+    assert!(doc_xml.contains("w:fill=\"F1ECFC\""));
+    assert!(doc_xml.contains("w:fill=\"E6F6F2\""));
 }

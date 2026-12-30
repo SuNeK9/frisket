@@ -125,8 +125,8 @@ mod tests {
     use crate::syntax::{ByteSpan, span_well_formed, spans_ordered};
     use crate::typeset::{
         Rect, dpi_ok, figure_aspect_ok, figure_no_upscale_ok, figure_parity_ok, figure_slot_fit_ok,
-        line_fits_measure, pagination_keep_next_ok, rect_in_bounds, rect_ordered,
-        table_columns_fit, vertical_gap_ok, widow_orphan_ok,
+        line_fits_measure, ooxml_emu_exact_ok, ooxml_twip_ok, pagination_keep_next_ok,
+        rect_in_bounds, rect_ordered, table_columns_fit, vertical_gap_ok, widow_orphan_ok,
     };
 
     #[test]
@@ -226,6 +226,10 @@ mod tests {
             i64::from(pt_to_sub(612)),
             i64::from(pt_to_sub(400)),
         ));
+        assert!(ooxml_emu_exact_ok(dst_w, dst_w / 4));
+        assert!(!ooxml_emu_exact_ok(dst_w, dst_w / 4 + 1));
+        assert!(ooxml_twip_ok(i64::from(pt_to_sub(612)), 612 * 20));
+        assert!(!ooxml_twip_ok(i64::from(pt_to_sub(612)), 612 * 20 + 1));
     }
 
     #[test]

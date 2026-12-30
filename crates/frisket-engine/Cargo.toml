@@ -16,6 +16,7 @@ frisket-kit = { workspace = true }
 frisket-layout = { workspace = true }
 frisket-diff = { workspace = true }
 frisket-export-pdf = { workspace = true }
+frisket-export-docx = { workspace = true }
 frisket-export-pptx = { workspace = true }
 frisket-export-gdocs = { workspace = true }
 frisket-export-gslides = { workspace = true }
@@ -26,4 +27,5 @@ tympan-engine = { workspace = true }
 tympan-model = { workspace = true }
 
 [dev-dependencies]
+flate2 = { workspace = true }
 png = { workspace = true }

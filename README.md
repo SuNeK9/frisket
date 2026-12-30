@@ -18,11 +18,15 @@ typed `::: kind` blocks + embedded Tympan figures and raster assets), and compil
    deterministic Knuth–Plass line breaking, balanced ragged-right headings, penalty pagination,
    2-column academic flow with numbered math (`$$ {#eq:id}`), bibliography (`@cite:key`), optical
    hanging punctuation, 8 Swiss 16:9 slide templates, and a Lean-4 proof of zero overfull lines,
-   zero margin overruns, zero stranded headings, zero overlapping blocks/slots, and `2:3` optical
-   vertical slack (`26/26` Lean 4 kernel claims proved, `0` panics, `0` unsafe).
-2. **Pure-Rust `.pptx` Slide Decks** — deterministic ZIP + OOXML DrawingML in exact `sub / 4`
-   EMUs, native editable rounded cards, tables, 3× PNG Tympan diagrams, and Speaker Notes with
-   zero external ZIP/XML crates.
+   zero margin overruns, zero stranded headings, zero overlapping blocks/slots, exact figure
+   scaling/aspect parity, and `2:3` optical vertical slack (`31/31` Lean 4 kernel claims proved,
+   `0` panics, `0` unsafe).
+2. **Pure-Rust `.docx` Documents & `.pptx` Slide Decks** — deterministic ZIP + OOXML WordprocessingML
+   & DrawingML in exact `sub / 4` EMUs and `sub / 2540` twips, explicit `<w:rFonts>` on every run
+   (`Plus Jakarta Sans`, `Inter`, `Source Serif 4`, `JetBrains Mono` — zero `Arial` fallback in
+   Google Docs), native Document Outline headings, colored service chips, proportional Pageless
+   tables, 288 DPI 3× PNG Tympan figures, native editable slide cards, and Speaker Notes — 100%
+   offline with zero network or external CLI dependencies.
 3. **Comment-safe Google Docs & Google Slides** — sub-paragraph UTF-16 diffing (`C001`/`C003`) and
    Object-ID slide reconciliation (`ReplaceImageBlob`, `C002`), verified by a Lean-4 patch &
    comment-survival kernel (`Proofs/Patch.lean`), driven via `@OnlyCurrentDoc` hybrid Apps Script
@@ -51,16 +55,17 @@ frisket (CLI) ─▶ frisket-engine ─▶ frisket-source ───────�
                                 ├▶ frisket-layout ─────────┤
                                 ├▶ frisket-diff ───────────┤
                                 ├▶ frisket-export-pdf ─────┼─▶ frisket-model ─▶ frisket-kernel
-                                ├▶ frisket-export-pptx ────┤                         ▲
-                                ├▶ frisket-export-gdocs ───┤    (stage crates) ──────┘
+                                ├▶ frisket-export-docx ────┤                         ▲
+                                ├▶ frisket-export-pptx ────┤    (stage crates) ──────┘
+                                ├▶ frisket-export-gdocs ───┤
                                 ├▶ frisket-export-gslides ─┤
                                 └▶ frisket-export-html ────┘
 ```
 
-All 12 library crates are pure (`effects = []` in `tauten.v2.toml`), offline (`deny.toml`),
+All 13 library crates are pure (`effects = []` in `tauten.v2.toml`), offline (`deny.toml`),
 panic-free (`deny_panics = true`, zero ratchet debt), and never depend on sibling stage crates
 (`scripts/check_star.py`). `frisket-kernel` is `no_std`, integer-only, and dependency-free Rust
-translated to Lean 4 via Charon + Aeneas (`26/26` claims proved, `3` Alloy + `3` TLA+ bounded
+translated to Lean 4 via Charon + Aeneas (`31/31` claims proved, `3` Alloy + `3` TLA+ bounded
 models calibrated).
 
 ## Design

@@ -328,4 +328,31 @@ theorem figure_slot_fit_ok_spec (src_w src_h scale dst_w dst_h max_w max_h : I64
   have h3 := dpi_ok_spec
   step*
 
+theorem ooxml_emu_exact_ok_spec (sub emu : I64) :
+    typeset.ooxml_emu_exact_ok sub emu ⦃ b =>
+      (b = true ↔ 0 < sub.val ∧ sub.val ≤ 536870912 ∧
+        0 < emu.val ∧ emu.val ≤ 536870912 ∧
+        emu.val * 4 = sub.val) ⦄ := by
+  unfold typeset.ooxml_emu_exact_ok typeset.MAX_PLACED_I64
+  step*
+
+theorem ooxml_twip_ok_spec (sub twip : I64) :
+    typeset.ooxml_twip_ok sub twip ⦃ b =>
+      (b = true ↔ 0 ≤ sub.val ∧ sub.val ≤ 536870912 ∧
+        0 ≤ twip.val ∧ twip.val ≤ 220000 ∧
+        |sub.val - twip.val * 2540| ≤ 1270) ⦄ := by
+  unfold typeset.ooxml_twip_ok typeset.MAX_PLACED_I64
+  step*
+  by_cases hcmp : sub ≥ prod
+  · simp only [hcmp, ↓reduceIte]
+    step*
+    have h1 : |sub.val - twip.val * 2540| = sub.val - prod.val := by
+      rw [← prod_post, abs_of_nonneg]; scalar_tac
+    rw [h1]; scalar_tac
+  · simp only [hcmp, ↓reduceIte]
+    step*
+    have h1 : |sub.val - twip.val * 2540| = prod.val - sub.val := by
+      rw [← prod_post, abs_of_neg (by scalar_tac)]; ring
+    rw [h1]; scalar_tac
+
 end Frisket.Kernel

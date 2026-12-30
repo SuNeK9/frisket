@@ -1062,4 +1062,45 @@ def typeset.figure_slot_fit_ok
                 else ok false
               else ok false
 
+/-- [frisket_kernel::typeset::ooxml_emu_exact_ok]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 223:0-231:1
+    Visibility: public -/
+def typeset.ooxml_emu_exact_ok
+  (sub : Std.I64) (emu : Std.I64) : Result Bool := do
+  if sub <= 0#i64
+  then ok false
+  else
+    if sub > typeset.MAX_PLACED_I64
+    then ok false
+    else
+      if emu <= 0#i64
+      then ok false
+      else
+        if emu > typeset.MAX_PLACED_I64
+        then ok false
+        else let i ← emu * 4#i64
+             ok (i = sub)
+
+/-- [frisket_kernel::typeset::ooxml_twip_ok]:
+    Source: 'crates/frisket-kernel/src/typeset.rs', lines 235:0-251:1
+    Visibility: public -/
+def typeset.ooxml_twip_ok (sub : Std.I64) (twip : Std.I64) : Result Bool := do
+  if sub < 0#i64
+  then ok false
+  else
+    if sub > typeset.MAX_PLACED_I64
+    then ok false
+    else
+      if twip < 0#i64
+      then ok false
+      else
+        if twip > 220000#i64
+        then ok false
+        else
+          let prod ← twip * 2540#i64
+          let diff ← if sub >= prod
+                       then sub - prod
+                       else prod - sub
+          ok (diff <= 1270#i64)
+
 end frisket_kernel

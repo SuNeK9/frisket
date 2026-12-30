@@ -57,6 +57,20 @@
           "type": "check",
           "verdict": "ok"
         },
+        "MutantImplicitDefaultFontAllowed": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantSecondaryFontShadowAllowed": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
         "NonVacuousMultiBlockLowering": {
           "expected": "SAT",
           "kind": "probe",
@@ -107,7 +121,7 @@
   "format": "tympan-bounded/1",
   "image": "tympan-bounded:v1",
   "inputs": {
-    "bounded.toml": "e799133ccd88556cea01f9576801681e83e32b941c29e953b5563b472b9d3bfd",
+    "bounded.toml": "c420c640776f3aaf7032cd6222bb946eb2cbb4f7986e20c889a4ff345575eb5d",
     "scripts/bounded": "ddb8537878e25c6254fcf2f4fae7eb8f9f9798d6ade72ce1e18afc1dab308931",
     "spec/AnchorAlignment.als": "58a09d19f73a6c9d16d7687c0651ef5f1b1c14ce82e39f7e2fd72e555b1a3738",
     "spec/DocFixLoop.cfg": "365b054171b12d273daed884563f522857169e256a8cdadf0df7b596a5341bdf",
@@ -115,7 +129,7 @@
     "spec/DocFixLoop.mutant-UnboundedRounds.cfg": "447e91a179644c8315bd13b239f6833c3a9055a1c347a53db94edbf6384267b0",
     "spec/DocFixLoop.probe-MultiStepFix.cfg": "b0d76cb84db65af98a94bca9830cdaf00b7dfe3f42c5430be5bfdafad6414051",
     "spec/DocFixLoop.tla": "24373f95aa42f72348af69f15133aeaa114b9976f343fe374b6dc62c97e97331",
-    "spec/DocLowering.als": "2ffb3016100bdc6d242f46de404c7f5f8b478add8a70a5bde37125e745293c96",
+    "spec/DocLowering.als": "c0e0bd2fafc31d2bd35170804cdf4034705686b7e0644bbefb1f051db6edb355",
     "spec/Dockerfile.bounded": "35ff157f424aaa3e6a4847d9bf77e6b3bebcbb11ce09eb5f3ae20360f6a7934d",
     "spec/LiveDocSync.cfg": "9ba16caaeebc4acbd8f43c57ff4d4b7b08079e81acc5fa2665505257b496b91a",
     "spec/LiveDocSync.mutant-IgnoreCommentGuard.cfg": "e1724add252b6517a7ff1a6b8969e8da7f8419c2fb00b2543e467edf3b9d34dd",

@@ -10,6 +10,7 @@ members = [
     "crates/frisket-layout",
     "crates/frisket-diff",
     "crates/frisket-export-pdf",
+    "crates/frisket-export-docx",
     "crates/frisket-export-pptx",
     "crates/frisket-export-gdocs",
     "crates/frisket-export-gslides",
@@ -19,7 +20,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.7.4"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.98"
 repository = "https://github.com/tympan-dev/frisket"
@@ -40,6 +41,7 @@ frisket-kit = { path = "crates/frisket-kit" }
 frisket-layout = { path = "crates/frisket-layout" }
 frisket-diff = { path = "crates/frisket-diff" }
 frisket-export-pdf = { path = "crates/frisket-export-pdf" }
+frisket-export-docx = { path = "crates/frisket-export-docx" }
 frisket-export-pptx = { path = "crates/frisket-export-pptx" }
 frisket-export-gdocs = { path = "crates/frisket-export-gdocs" }
 frisket-export-gslides = { path = "crates/frisket-export-gslides" }

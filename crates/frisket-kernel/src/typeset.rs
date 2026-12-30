@@ -217,3 +217,35 @@ pub fn figure_slot_fit_ok(
         && figure_aspect_ok(src_w, src_h, dst_w, dst_h)
         && dpi_ok(src_w, dst_w, 144)
 }
+
+/// Exact integer OOXML DrawingML EMU law: `emu * 4 == sub` for positive admissible `sub`.
+#[must_use]
+pub fn ooxml_emu_exact_ok(sub: i64, emu: i64) -> bool {
+    if sub <= 0 || sub > MAX_PLACED_I64 {
+        return false;
+    }
+    if emu <= 0 || emu > MAX_PLACED_I64 {
+        return false;
+    }
+    emu * 4 == sub
+}
+
+/// Nearest-twip WordprocessingML conversion law: `|sub - twip * 2540| <= 1270` (`<= 0.5 twip`).
+#[must_use]
+pub fn ooxml_twip_ok(sub: i64, twip: i64) -> bool {
+    if sub < 0 {
+        return false;
+    }
+    if sub > MAX_PLACED_I64 {
+        return false;
+    }
+    if twip < 0 {
+        return false;
+    }
+    if twip > 220_000 {
+        return false;
+    }
+    let prod = twip * 2_540;
+    let diff = if sub >= prod { sub - prod } else { prod - sub };
+    diff <= 1_270
+}

@@ -1,7 +1,9 @@
 use std::fs;
 use std::path::Path;
 
-use frisket_engine::{render_source_html, render_source_pdf_with_assets};
+use frisket_engine::{
+    render_source_docx_with_assets, render_source_html, render_source_pdf_with_assets,
+};
 use frisket_model::layout::{AssetMap, FigureFrame, PlacedKind};
 
 fn make_solid_png(w: u32, h: u32, rgb: [u8; 3]) -> Vec<u8> {
@@ -58,6 +60,20 @@ fn all_five_gallery_docs_compile_to_deterministic_pdf_and_html() {
         let html = html.expect("html");
         assert!(html.contains("<!doctype html>"));
         assert!(html.contains("copyHunk"));
+
+        let (docx1, rep_d) = render_source_docx_with_assets(&src, &AssetMap::default());
+        let (docx2, _) = render_source_docx_with_assets(&src, &AssetMap::default());
+        assert!(rep_d.ok);
+        let docx1 = docx1.expect("docx");
+        assert!(
+            docx1.starts_with(b"PK\x03\x04"),
+            "{name}: missing ZIP/DOCX header"
+        );
+        assert_eq!(
+            docx1,
+            docx2.expect("docx2"),
+            "{name}: DOCX must be deterministic"
+        );
     }
 }
 

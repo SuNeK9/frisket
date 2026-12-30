@@ -8,6 +8,7 @@ pub mod fix;
 pub mod reconcile;
 mod tympan_bridge;
 
+use frisket_export_docx::render_docx;
 use frisket_export_gdocs::encode_patch_bundle;
 use frisket_export_html::{render_html_with_assets, render_html_workbench_with_assets};
 use frisket_export_pdf::{PdfFonts, plan_pdf_pages, render_pdf_with_drawings};
@@ -77,7 +78,7 @@ We replace polling with an event-driven ledger queue.
 - `frisket check doc.md [--before old.md] [--format json|text]`  validate syntax, refs, kit, and page layout
 - `frisket fix doc.md [--in-place]`                             apply tried fixes with strict monotonicity
 - `frisket fmt doc.md [--check]`                                canonical round-trip formatter
-- `frisket render doc.md -o out.pdf|out.html [--before old.md]` render native vector PDF or HTML diff workbench
+- `frisket render doc.md -o out.pdf|out.docx|out.html [--before old.md]` render vector PDF, Google-Docs .docx, or HTML workbench
 - `frisket guide [slides]`                                      print this manual
 ";
 
@@ -359,6 +360,18 @@ pub fn render_source_pdf_with_assets(src: &str, assets: &AssetMap) -> (Option<Ve
         )
     });
     (pdf, report)
+}
+
+/// Check and render a Frisket Mark document with assets to deterministic OOXML `.docx` bytes
+/// for 100%-deterministic Google Docs / Word import (zero network, explicit kit fonts, exact EMUs).
+#[tauten::pure]
+#[must_use]
+pub fn render_source_docx_with_assets(src: &str, assets: &AssetMap) -> (Option<Vec<u8>>, Report) {
+    let (placed, report, compiled) = evaluate_with_tympan(src, assets);
+    let docx = placed
+        .as_ref()
+        .map(|doc| render_docx(doc, &compiled.assets));
+    (docx, report)
 }
 
 /// Compute a comment-safe patch bundle against a live Google Docs snapshot.

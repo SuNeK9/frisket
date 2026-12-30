@@ -1,0 +1,14 @@
+[package]
+name = "frisket-export-docx"
+description = "Pure-Rust deterministic WordprocessingML .docx exporter with explicit fonts and exact integer EMU/twip geometry for Google Docs import."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+flate2 = { workspace = true }
+frisket-kernel = { workspace = true }
+frisket-model = { workspace = true }
