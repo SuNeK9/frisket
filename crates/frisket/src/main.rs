@@ -2,6 +2,9 @@
 
 #![forbid(unsafe_code)]
 
+mod mcp;
+mod mcp_render;
+
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -24,6 +27,10 @@ fn main() -> ExitCode {
         print_usage();
         return ExitCode::SUCCESS;
     }
+    if args[0] == "--version" || args[0] == "-V" {
+        println!("frisket {}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
+    }
 
     match args[0].as_str() {
         "guide" => {
@@ -39,6 +46,7 @@ fn main() -> ExitCode {
         "fmt" => cmd_fmt(&args[1..]),
         "render" => cmd_render(&args[1..]),
         "reconcile" => cmd_reconcile(&args[1..]),
+        "mcp" => mcp::serve(),
         other => {
             eprintln!(
                 "frisket: unknown command `{other}` (try `frisket --help` or `frisket guide`)"
@@ -361,4 +369,6 @@ fn print_usage() {
         "  frisket render <file.md> -o <out.pdf|out.docx|out.pptx|out.html|out.typ> [--before <old.md>]"
     );
     println!("  frisket reconcile <file.md> --snapshot <live.json> -o <patch.json>");
+    println!("  frisket mcp");
+    println!("  frisket --version");
 }

@@ -2,7 +2,7 @@
 rfc: "2026-12-29-editorial-kits-and-assets"
 title: "Dual-Target Editorial Kits, Micro-Typography, and Asset Framing"
 status: accepted
-implementation: partial
+implementation: complete
 authors:
   - tknawara
 created: 2026-12-29

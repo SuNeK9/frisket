@@ -75,9 +75,16 @@ See [docs/rfcs/README.md](docs/rfcs/README.md) for all nine accepted RFCs (`impl
 [docs/spec/kernel.md](docs/spec/kernel.md) for the proved / model-checked / tested / trusted
 statement of record.
 
-## Build & Gate
+## Install & Gate
 
-Linux x86_64, Rust 1.98.0:
+Static Linux x86_64 musl binary (SHA-256 verified, zero runtime dependencies):
+
+```console
+$ curl -fsSL https://tympan-dev.github.io/install-frisket.sh | sh
+$ frisket mcp          # stateless stdio JSON-RPC 2.0 MCP server for agents
+```
+
+Build & verify from source (Linux x86_64, Rust 1.98.0):
 
 ```console
 $ scripts/gate

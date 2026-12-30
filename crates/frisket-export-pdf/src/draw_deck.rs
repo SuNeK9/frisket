@@ -232,6 +232,19 @@ fn build_slide_stream(
     }
 
     let cap_sz = sub_to_pt(kit.scale.caption_size_sub);
+    if slide.index > 1
+        && let Some(deck_title) = deck.title.as_deref()
+    {
+        draw_text(
+            &mut content,
+            PdfFontSlot::HeadingRegular,
+            cap_sz,
+            mx,
+            14.0,
+            muted,
+            &enc.encode(PdfFontSlot::HeadingRegular, deck_title),
+        );
+    }
     let footer = format!("{} / {}", slide.index, deck.slides.len());
     let fw = enc.measure_width_pt(PdfFontSlot::HeadingRegular, cap_sz, &footer);
     draw_text(

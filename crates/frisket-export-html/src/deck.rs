@@ -42,6 +42,10 @@ pub fn render_deck_html(deck: &PlacedDeck, assets: &AssetMap) -> String {
     ));
     out.push_str(".pill{width:28px;height:3.5px;border-radius:999px;margin-bottom:12px;}\n");
     out.push_str(&format!(
+        ".folio-l{{position:absolute;left:48px;bottom:14px;font-family:{hf};font-size:11px;color:{};}}\n",
+        kit.palette.muted_hex
+    ));
+    out.push_str(&format!(
         ".folio{{position:absolute;right:48px;bottom:14px;font-family:{hf};font-size:11px;color:{};}}\n",
         kit.palette.muted_hex
     ));
@@ -80,8 +84,17 @@ pub fn render_deck_html(deck: &PlacedDeck, assets: &AssetMap) -> String {
         for el in &slide.elements {
             render_el_html(el, kit, assets, &mut out);
         }
+        out.push_str("</div>\n");
+        if slide.index > 1
+            && let Some(deck_title) = deck.title.as_deref()
+        {
+            out.push_str(&format!(
+                "<div class=\"folio-l\">{}</div>\n",
+                esc(deck_title)
+            ));
+        }
         out.push_str(&format!(
-            "</div>\n<div class=\"folio\">{} / {total}</div>\n</section>\n",
+            "<div class=\"folio\">{} / {total}</div>\n</section>\n",
             slide.index
         ));
         if !slide.notes.is_empty() {

@@ -8,7 +8,9 @@ use frisket_model::deck::{
 };
 use frisket_model::layout::{KitSpec, PlacedLine};
 
-use crate::shapes::{RichPara, pic_shape, rect_shape, rich_text_box, table_frame, text_box};
+use crate::shapes::{
+    RichPara, pic_shape, rect_shape, rich_lines_text_box, rich_text_box, table_frame, text_box,
+};
 use crate::xml::{hex6, sub_to_emu};
 
 /// Build `ppt/slides/slide{N}.xml` and its relationship entries.
@@ -87,10 +89,29 @@ pub(crate) fn build_slide_xml(
         );
     }
 
-    // Subtle right-aligned slide number footer.
-    let footer = format!("{} / {}", slide.index, deck.slides.len());
+    // Subtle left-aligned deck title + right-aligned slide number footer.
     let fy = sub_to_emu(kit.page.height_sub - pt_to_sub(24));
     let cap_c = (i64::from(kit.scale.caption_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1050);
+    if slide.index > 1
+        && let Some(deck_title) = deck.title.as_deref()
+    {
+        body.push_str(&text_box(
+            next_shape_id,
+            "slide-title-footer",
+            mx,
+            fy,
+            (page_w - 2 * mx - sub_to_emu(pt_to_sub(84))).max(1),
+            sub_to_emu(pt_to_sub(18)),
+            &kit.fonts.heading,
+            cap_c,
+            false,
+            &muted,
+            "l",
+            &[deck_title.to_owned()],
+        ));
+        next_shape_id += 1;
+    }
+    let footer = format!("{} / {}", slide.index, deck.slides.len());
     body.push_str(&text_box(
         next_shape_id,
         "slide-footer",
@@ -248,23 +269,19 @@ fn emit_element(
             bullets,
             ..
         } => {
-            let mut lines = Vec::new();
-            append_lines(&mut lines, paragraphs, false);
-            append_lines(&mut lines, bullets, true);
             let sz_c = (i64::from(*body_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1350);
-            body.push_str(&text_box(
+            body.push_str(&rich_lines_text_box(
                 *next_id,
                 &el.object_id,
                 x,
                 y,
                 cx,
                 cy,
-                &kit.fonts.body,
+                &[],
+                paragraphs,
+                bullets,
                 sz_c,
-                false,
-                &ink,
-                "l",
-                &lines,
+                kit,
             ));
             *next_id += 1;
         }
@@ -290,7 +307,7 @@ fn emit_element(
             let cap_h = if caption.is_empty() {
                 0
             } else {
-                sub_to_emu(pt_to_sub(18))
+                sub_to_emu(pt_to_sub(24))
             };
             let img_cy = (cy - cap_h).max(1);
             if let Some(media_file) = media_map.get(src) {
@@ -312,9 +329,9 @@ fn emit_element(
                         *next_id,
                         &format!("{}-cap", el.object_id),
                         x,
-                        y + img_cy + sub_to_emu(pt_to_sub(2)),
+                        y + img_cy + sub_to_emu(pt_to_sub(8)),
                         cx,
-                        cap_h,
+                        sub_to_emu(pt_to_sub(16)),
                         &kit.fonts.body,
                         cap_c,
                         false,
@@ -394,12 +411,9 @@ fn emit_card(
     ));
     *next_id += 1;
 
-    let mut body_lines = Vec::new();
-    append_lines(&mut body_lines, paragraphs, false);
-    append_lines(&mut body_lines, bullets, true);
     let title_c = (i64::from(kit.scale.h3_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1400);
     let body_c = (i64::from(body_size_sub) * 100 / i64::from(SUB_PER_PT)).max(1200);
-    let mut paras: Vec<RichPara<'_>> = title_lines
+    let heading_paras: Vec<RichPara<'_>> = title_lines
         .iter()
         .map(|tl| RichPara {
             text: tl.as_str(),
@@ -411,42 +425,18 @@ fn emit_card(
             space_after_pt: 6,
         })
         .collect();
-    for bl in &body_lines {
-        paras.push(RichPara {
-            text: bl.as_str(),
-            font: &kit.fonts.body,
-            size_hundredths: body_c,
-            bold: false,
-            color_hex: &ink,
-            align: "l",
-            space_after_pt: 4,
-        });
-    }
-    body.push_str(&rich_text_box(
+    body.push_str(&rich_lines_text_box(
         *next_id,
         &format!("{}-txt", el.object_id),
         x + sub_to_emu(pt_to_sub(14)),
         y + sub_to_emu(pt_to_sub(22)),
         (cx - sub_to_emu(pt_to_sub(28))).max(1),
         (cy - sub_to_emu(pt_to_sub(30))).max(1),
-        &paras,
+        &heading_paras,
+        paragraphs,
+        bullets,
+        body_c,
+        kit,
     ));
     *next_id += 1;
-}
-
-fn append_lines(out: &mut Vec<String>, groups: &[Vec<PlacedLine>], bullet: bool) {
-    for g in groups {
-        let joined: String = g
-            .iter()
-            .map(|l| l.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" ");
-        if !joined.is_empty() {
-            if bullet {
-                out.push(format!("• {joined}"));
-            } else {
-                out.push(joined);
-            }
-        }
-    }
 }
