@@ -28,6 +28,8 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+# The library stays behind the checker (scripts/tauten-check): from 2.6 it brings in getrandom and
+# rustix, which nothing here uses (tauten-dev/tauten#265).
 tauten = { git = "https://github.com/tauten-dev/tauten", tag = "v2.5.0", features = ["serde"] }
 tympan-kernel = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.1" }
 tympan-model = { git = "https://github.com/tympan-dev/tympan", tag = "v0.12.1" }

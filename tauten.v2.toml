@@ -1,73 +1,98 @@
-# tauten 2.5.0 configuration for the Frisket workspace.
+# tauten 2.8.0 configuration for the Frisket workspace.
 #
 # All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
 # locked to `effects = []`. Stage crates are forbidden from depending on one
 # another (Hard Rule 3); only `frisket-engine` wires stages together and only
 # `frisket` touches files via narrow `tauten::cap` handles minted in `#[tauten::startup]`.
 
+# `external_deps` names every crate from outside the workspace that a component may use, so a new one
+# is refused (`TAU-M004`) until it is added here, which is a reviewed decision (CONTRIBUTING.md).
+
 [components.frisket_kernel]
 match = ["frisket_kernel"]
 effects = []
+external_deps = []
 allowed_deps = []
 
 [components.frisket_model]
 match = ["frisket_model"]
 effects = []
+external_deps = ["serde", "tauten"]
 allowed_deps = ["frisket_kernel"]
 
 [components.frisket_source]
 match = ["frisket_source"]
 effects = []
+external_deps = ["serde", "tauten", "toml"]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_kit]
 match = ["frisket_kit"]
 effects = []
+external_deps = ["libm", "tympan-kit"]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_layout]
 match = ["frisket_layout"]
 effects = []
+external_deps = ["libm", "png", "skrifa"]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_diff]
 match = ["frisket_diff"]
 effects = []
+external_deps = []
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_export_pdf]
 match = ["frisket_export_pdf"]
 effects = []
+external_deps = [
+  "flate2",
+  "pdf-writer",
+  "png",
+  "skrifa",
+  "subsetter",
+  "tympan-kernel",
+  "tympan-model",
+  "tympan-text",
+]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_export_docx]
 match = ["frisket_export_docx"]
 effects = []
+external_deps = ["flate2"]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_export_pptx]
 match = ["frisket_export_pptx"]
 effects = []
+external_deps = ["flate2"]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_export_gdocs]
 match = ["frisket_export_gdocs"]
 effects = []
+external_deps = ["serde_json"]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_export_gslides]
 match = ["frisket_export_gslides"]
 effects = []
+external_deps = ["serde_json"]
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_export_html]
 match = ["frisket_export_html"]
 effects = []
+external_deps = []
 allowed_deps = ["frisket_model", "frisket_kernel"]
 
 [components.frisket_engine]
 match = ["frisket_engine"]
 effects = []
+external_deps = ["serde_json", "tauten", "tympan-engine", "tympan-model"]
 allowed_deps = [
   "frisket_kernel",
   "frisket_model",
@@ -86,6 +111,7 @@ allowed_deps = [
 [components.frisket]
 match = ["frisket"]
 effects = ["fs.read", "fs.write", "env"]
+external_deps = ["serde_json", "tauten"]
 allowed_deps = [
   "frisket_engine",
   "frisket_model",
