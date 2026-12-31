@@ -25,13 +25,14 @@ This repository is `tympan-dev/frisket`, companion document typesetter to `tympa
 
 ## Tauten: what to reach for
 
-`scripts/tauten-check check` enforces these (tauten 2.5). When you write or change Rust here:
+`scripts/tauten-check check` enforces these (tauten 2.8). When you write or change Rust here:
 
 | When you are writing | Reach for | Enforced by |
 |---|---|---|
 | Files, clock, environment or subprocess | `tauten::cap::{ReadDir, WriteDir, ...}`, minted in `#[tauten::startup]` | `TAU-E001`, `TAU-S050`, `TAU-S051` |
 | A serialized report, wire format or parsed schema root | `#[tauten::persisted]` and a recorded lock | `TAU-P001`, `TAU-P002` |
 | A bounded number or string at a boundary | `#[tauten::refined(expr, serde)]`, literals through `lit::<V>()` | the compiler |
+| A crate from outside the workspace | Its name in `external_deps` of the component in `tauten.v2.toml`, with the reason in the change | `TAU-M004` |
 | A guard or handle that must be closed | `#[tauten::must_finish]` | `TAU-R006` |
 | Pure domain functions with conditions | `#[tauten::pure]`, `#[tauten::requires(...)]`, `#[tauten::ensures(...)]`; in the kernel crate none of these: it has no dependencies and is proved through Aeneas | `TAU-E001` |
 
