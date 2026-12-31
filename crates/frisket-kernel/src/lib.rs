@@ -2,7 +2,7 @@
 //!
 //! Every length across PDF, Tympan figures, HTML preview, ISO A4 mm, OOXML `.docx`, `.pptx`,
 //! Google Docs, and Google Slides is expressed in exact integer sub-units where
-//! `1 inch = 3,657,600` sub-units (`= 4 EMU`):
+//! `1 inch = 3,657,600` sub-units (`= 914,400 EMU`, 4 sub-units to one EMU):
 //! - `1 mm` = `144,000` sub-units (exact ISO A4: `210 × 297 mm`)
 //! - `1 pt` (`1/72 in`) = `50,800` sub-units
 //! - `1 CSS px` / `1 Tympan scene unit` (`1/96 in`, `0.75 pt`) = `38,100` sub-units

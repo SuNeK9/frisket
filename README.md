@@ -36,7 +36,7 @@ typed `::: kind` blocks + embedded Tympan figures and raster assets), and compil
 ## Exact unit law
 
 Every backend (PDF, Tympan figures, HTML, ISO A4 mm, OOXML `.docx`, `.pptx`, Google Docs, and
-Google Slides EMUs) shares one exact integer sub-unit (**`1 in = 3,657,600` sub-units = `4 EMU`**):
+Google Slides EMUs) shares one exact integer sub-unit (**`1 in = 3,657,600` sub-units = `914,400 EMU`**):
 - `1 mm` = **`144,000`** sub-units (A4 `210 × 297 mm` exact!)
 - `1 pt` (`1/72 in`) = **`50,800`** sub-units
 - `1 CSS px` / `1 Tympan scene unit` (`1/96 in`, `0.75 pt`) = **`38,100`** sub-units

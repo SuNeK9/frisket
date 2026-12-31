@@ -52,7 +52,7 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 ### Added
 
 - **Foundational kernel, LL(2) EBNF parser, and pure star workspace (`0.1.0`–`0.2.0`):**
-  - `frisket-kernel` (`no_std`, dependency-free, exact `1 in = 3,657,600 sub = 4 EMU` integer law) with **26/26 Lean 4 claims proved** (`26` perturbations killed, `0` failures, `0` custom axioms) and **3 Alloy + 3 TLA+** calibrated bounded formal models (`spec/{DocumentIR,SlideGridAlgebra,AnchorAlignment}.als`, `spec/{DocFixLoop,LiveSlideSync,DocBridge}.tla`).
+  - `frisket-kernel` (`no_std`, dependency-free, exact `1 in = 3,657,600 sub = 914,400 EMU` integer law) with **26/26 Lean 4 claims proved** (`26` perturbations killed, `0` failures, `0` custom axioms) and **3 Alloy + 3 TLA+** calibrated bounded formal models (`spec/{DocumentIR,SlideGridAlgebra,AnchorAlignment}.als`, `spec/{DocFixLoop,LiveSlideSync,DocBridge}.tla`).
   - Zero-panic, zero-ratchet-debt Tauten `v2.1.0` governance (`deny_panics = true`, `effects = []` across all 12 library crates, `STAR ok: 11 crates`).
   - Strict Semantic Markdown parser (`frisket-source`) with TOML frontmatter, typed `::: kind` containers, Knuth–Plass line breaking, penalty pagination, HarfRust table solver, and native checked PDF & HTML export (`#1`–`#14`, `#20`).
 - **In-process Tympan vector embedding, editorial typography, and HTML Diff-Hunk Workbench (`0.3.0`):**

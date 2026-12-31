@@ -33,7 +33,7 @@ kernel**:
 ## Exact unit law
 
 Every backend (PDF, Tympan figures, HTML, OOXML `.docx`, Google Docs, ISO A4 mm, `.pptx`, and
-Google Slides EMUs) shares one exact integer sub-unit (**`1 in = 3,657,600` sub-units = `4 EMU`**
+Google Slides EMUs) shares one exact integer sub-unit (**`1 in = 3,657,600` sub-units = `914,400 EMU`**
 in `i32`/`i64`, amended 2026-12-29 for exact ISO mm and Google Slides EMU parity):
 - `1 mm` = **`144,000`** sub-units (A4 `210 × 297 mm` exact!)
 - `1 pt` (`1/72 in`) = **`50,800`** sub-units
@@ -67,4 +67,4 @@ Star crate topology enforced by `tauten.v2.toml` and `scripts/check_star.py`:
 ## Decision log
 
 - 2026-12-29: Accepted by `@tknawara` after two architectural passes.
-- 2026-12-29: Amended to exact `1 in = 3,657,600` (`4 EMU`) lattice, `Flow`/`Deck` duality, and `frisket-export-{pptx,gslides}` star crates.
+- 2026-12-29: Amended to exact `1 in = 3,657,600` (`914,400 EMU`) lattice, `Flow`/`Deck` duality, and `frisket-export-{pptx,gslides}` star crates.
