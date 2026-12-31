@@ -6,7 +6,7 @@ import Extracted.FrisketKernel
 
 Total, sound, and exact Lean 4 specifications proved directly over the Charon + Aeneas
 translation of `crates/frisket-kernel` (standard three axioms only; calibrated via
-`proofs/Calibrate.lean`). Exact lattice: `1 in = 3,657,600` sub-units (`= 4 EMU`).
+`proofs/Calibrate.lean`). Exact lattice: `1 in = 3,657,600` sub-units (`= 914,400 EMU`).
 -/
 
 open Aeneas Aeneas.Std Result
@@ -59,7 +59,7 @@ private theorem i32_saturating_add_val (x y : I32) :
   rw [hmin, hmax, BitVec.toInt_ofInt]
   apply Int.bmod_eq_of_le <;> omega
 
-/-! ## Exact 7-system Unit Lattice (`1 in = 3,657,600 = 4 EMU`) -/
+/-! ## Exact 7-system Unit Lattice (`1 in = 3,657,600 = 914,400 EMU`) -/
 
 theorem pt_to_sub_spec (pt : I32) :
     pt_to_sub pt ⦃ r =>

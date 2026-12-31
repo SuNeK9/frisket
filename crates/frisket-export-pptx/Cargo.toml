@@ -1,6 +1,6 @@
 [package]
 name = "frisket-export-pptx"
-description = "Pure-Rust deterministic DrawingML .pptx exporter in exact sub/4 EMUs for Google Slides import (#28)."
+description = "Pure-Rust deterministic DrawingML .pptx exporter in exact EMUs (4 sub-units each) for Google Slides import (#28)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

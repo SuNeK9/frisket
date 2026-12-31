@@ -24,7 +24,7 @@ Frisket extends its existing **Frisket Mark** grammar, dual-target kits, Skrifa 
 Knuth-Plass breaker to fixed-canvas 16:9 decks (`kind = "deck"`), flipping one kernel law:
 instead of flowing onto page `p + 1`, slot overflow is a deterministic compile error (`L010`).
 
-## Exact 16:9 Canvas Geometry (`SUB_PER_INCH = 3,657,600` = `4 EMU`)
+## Exact 16:9 Canvas Geometry (`SUB_PER_INCH = 3,657,600` = `914,400 EMU`)
 
 - **`slide_size = "gslides"` (default, Google Slides native 16:9):**
   `10 × 5.625 in` = **`720 × 405 pt`** = `9,144,000 × 5,143,500 EMU` = `960 × 540` Tympan scene
