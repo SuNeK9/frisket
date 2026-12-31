@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "frisket"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "frisket-engine",
  "frisket-kernel",
@@ -105,7 +105,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-diff"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -113,7 +113,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-engine"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "flate2",
  "frisket-diff",
@@ -137,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-docx"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "flate2",
  "frisket-kernel",
@@ -146,7 +146,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-gdocs"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -155,7 +155,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-gslides"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -164,7 +164,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-html"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -172,7 +172,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-pdf"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "flate2",
  "frisket-kernel",
@@ -188,7 +188,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-export-pptx"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "flate2",
  "frisket-kernel",
@@ -197,11 +197,11 @@ dependencies = [
 
 [[package]]
 name = "frisket-kernel"
-version = "1.2.0"
+version = "1.2.1"
 
 [[package]]
 name = "frisket-kit"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -211,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-layout"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -222,7 +222,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-model"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "frisket-kernel",
  "serde",
@@ -232,7 +232,7 @@ dependencies = [
 
 [[package]]
 name = "frisket-source"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "frisket-kernel",
  "frisket-model",
@@ -518,8 +518,8 @@ dependencies = [
 
 [[package]]
 name = "tauten"
-version = "2.4.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.4.0#7c49364b357b7c86648de518e579192a78f6fd0e"
+version = "2.5.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.5.0#ae46d66d8cbf37d5a990df4b5a7e984cb6ef396f"
 dependencies = [
  "serde",
  "tauten-macros",
@@ -528,8 +528,8 @@ dependencies = [
 
 [[package]]
 name = "tauten-macros"
-version = "2.4.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.4.0#7c49364b357b7c86648de518e579192a78f6fd0e"
+version = "2.5.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.5.0#ae46d66d8cbf37d5a990df4b5a7e984cb6ef396f"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -538,8 +538,8 @@ dependencies = [
 
 [[package]]
 name = "tauten-pool-kernel"
-version = "2.4.0"
-source = "git+https://github.com/tauten-dev/tauten?tag=v2.4.0#7c49364b357b7c86648de518e579192a78f6fd0e"
+version = "2.5.0"
+source = "git+https://github.com/tauten-dev/tauten?tag=v2.5.0#ae46d66d8cbf37d5a990df4b5a7e984cb6ef396f"
 
 [[package]]
 name = "toml"
@@ -582,8 +582,8 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tympan-arrange"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "tauten",
  "tympan-model",
@@ -591,8 +591,8 @@ dependencies = [
 
 [[package]]
 name = "tympan-chart"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "tympan-kernel",
  "tympan-model",
@@ -600,8 +600,8 @@ dependencies = [
 
 [[package]]
 name = "tympan-engine"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "serde",
  "serde_json",
@@ -620,8 +620,8 @@ dependencies = [
 
 [[package]]
 name = "tympan-export"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "gif",
  "png",
@@ -632,13 +632,13 @@ dependencies = [
 
 [[package]]
 name = "tympan-kernel"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 
 [[package]]
 name = "tympan-kit"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "libm",
  "toml",
@@ -647,8 +647,8 @@ dependencies = [
 
 [[package]]
 name = "tympan-layout"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "tauten",
  "tympan-kernel",
@@ -657,8 +657,8 @@ dependencies = [
 
 [[package]]
 name = "tympan-model"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "serde",
  "tauten",
@@ -667,8 +667,8 @@ dependencies = [
 
 [[package]]
 name = "tympan-sequence"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "tympan-kernel",
  "tympan-model",
@@ -676,8 +676,8 @@ dependencies = [
 
 [[package]]
 name = "tympan-source"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "serde",
  "serde_json",
@@ -689,8 +689,8 @@ dependencies = [
 
 [[package]]
 name = "tympan-text"
-version = "0.12.0"
-source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.0#67a033744fd24ffe75ec726897452db74e5b25d2"
+version = "0.12.1"
+source = "git+https://github.com/tympan-dev/tympan?tag=v0.12.1#94296b1eeeb594599098ade3656b7a49afbe2196"
 dependencies = [
  "harfrust",
  "skrifa",

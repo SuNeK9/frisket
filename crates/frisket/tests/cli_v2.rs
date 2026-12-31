@@ -134,3 +134,33 @@ fn cli_reconcile_empty_render_gdoc_json_and_apps_script_modes() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// A document rendered over an earlier one is as open to others as that one was.
+#[cfg(unix)]
+#[test]
+fn a_replaced_output_keeps_its_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("frisket-modes-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("temp dir");
+    let (source, out) = (dir.join("note.md"), dir.join("note.html"));
+    fs::write(
+        &source,
+        "+++\ntitle = \"Note\"\nkit = \"executive\"\n+++\n\nA short note.\n",
+    )
+    .expect("write the source");
+    for mode in [0o600, 0o640] {
+        fs::write(&out, "old").expect("write the old output");
+        fs::set_permissions(&out, fs::Permissions::from_mode(mode)).expect("set the mode");
+        let run = Command::new(frisket_bin())
+            .args(["render", source.to_str().expect("source"), "-o"])
+            .arg(&out)
+            .output()
+            .expect("run render");
+        assert!(run.status.success(), "{run:?}");
+        assert_ne!(fs::read(&out).expect("read the output"), b"old");
+        let now = fs::metadata(&out).expect("metadata").permissions().mode() & 0o777;
+        assert_eq!(now, mode);
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

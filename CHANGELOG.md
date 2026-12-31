@@ -4,6 +4,20 @@ User-visible changes only; each entry links its issue. Format: Keep a Changelog.
 
 ## [Unreleased]
 
+## [1.2.1]
+
+### Changed
+
+- **Tympan `v0.12.1`:** In embedded charts and timelines the gridlines can be seen over a shaded
+  band.
+- **Tauten `v2.5.0`:** The checks and the proofs run on it.
+
+### Fixed
+
+- **A replaced file keeps its permissions:** A document rendered over an earlier one stays as private
+  or as open as that file was, where it took the default permissions.
+- **Unit law in the text (`#43`):** The README and the notes said an inch is 4 EMU; it is 914,400.
+
 ## [1.2.0]
 
 ### Changed
